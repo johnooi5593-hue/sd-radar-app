@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self';style-src 'self' 'unsafe-inline';img-src 'self' data:;connect-src 'self' https://gist.githubusercontent.com wss://broker.hivemq.com:8884 wss://broker.emqx.io:8084;object-src 'none';base-uri 'none';form-action 'none'">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
+<meta name="theme-color" content="#081014">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="SD Radar">
+<title>SD Radar</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="app.css"></head>
+<body><div id="app">
+<div id="splash"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" fill="none" stroke="#1d3038" stroke-width="3"/><circle cx="60" cy="60" r="32" fill="none" stroke="#1d3038" stroke-width="3"/><path class="sw" d="M60 60 L60 6 A54 54 0 0 1 107 33 Z" fill="#22d3c5" opacity=".75"/></svg><div class="logo" style="font-size:27px">SD <span>RADAR</span></div></div>
+<button id="toast"></button><div id="gate"></div>
+<section class="scr on" id="home">
+ <div class="top"><div class="logo">SD <span>RADAR</span></div><button id="gear" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M6 10a6 6 0 1 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7M10 20a2 2 0 0 0 4 0"/></svg></button></div>
+ <div class="live" id="live"><i></i><span>Connecting</span></div>
+ <div id="radarBox"><canvas id="radar"></canvas><div class="core"><small id="balName">Balance</small><b id="bal">&nbsp;</b><em id="tot">&nbsp;</em></div></div>
+ <div id="noteBox"></div><div class="stats" id="hs"></div><div id="openBox"></div>
+ <h2>Your growth</h2><div class="panel" id="growth"></div>
+ <h2>Last trades</h2><div id="last"></div>
+</section>
+<section class="scr" id="signals"><h1>Signals</h1><p class="dim" id="sigSum" style="margin:-6px 0 14px"></p><div id="sigs"></div><p class="note">Losses are shown the same way as wins. The checklist is not a win rate. Results are on chart prices, spread not included.</p></section>
+<section class="scr" id="trades"><h1>Trades</h1><div class="seg" id="seg"><i></i><button class="on">All</button><button>Wins</button><button>Losses</button></div><div id="list"></div></section>
+<section class="scr" id="stats"><h1>Stats</h1><div class="stats" id="ss"></div><h2>Each trading day</h2><div class="cal" id="cal"></div><h2>Profit by market</h2><div class="panel" id="mk"></div><h2>Profit by session</h2><div class="panel" id="se"></div><p class="note">Past results do not promise future results.</p></section>
+<div id="sheet" role="dialog" aria-label="Details"></div>
+<nav id="nav">
+<button class="on" data-g="home"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 12 18 6M12 8a4 4 0 1 0 4 4"/></svg>Home</button>
+<button data-g="signals"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Signals</button>
+<button data-g="trades"><svg viewBox="0 0 24 24"><path d="M7 4v4M7 16v4M4.5 8h5v8h-5zM17 3v3M17 14v5M14.5 6h5v8h-5z"/></svg>Trades</button>
+<button data-g="stats"><svg viewBox="0 0 24 24"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg>Stats</button></nav>
+</div><script src="config.js"></script><script src="app.js"></script></body></html>

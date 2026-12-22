@@ -1,0 +1,1 @@
+const CFG={"data": "https://gist.githubusercontent.com/johnooi5593-hue/64848fe262415ed99216c6fad1971750/raw/", "push": "BBTdPqbfDWkGxN-djjfZ1akH4gAJIQR30jBvaRKzYqZdY9tZnWc0JZyeQIFAoGlElYyVhd_YclRILRQ7lvlkMr8"};
