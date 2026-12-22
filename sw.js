@@ -1,6 +1,6 @@
 /* SD Radar: works offline and shows notifications. */
-const SHELL='sd-shell-5',FILES=['./','index.html','app.css','app.js','royce.css','royce.js','snr.css','snr.js','sop.css','sop.js','trade.js','config.js','manifest.webmanifest','icon-192.png','icon-512.png'];
-self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(SHELL).then(c=>c.addAll(FILES)))});
+const SHELL='sd-shell-1.9',FILES=['./','index.html','app.css','app.js','royce.css','royce.js','snr.css','snr.js','sop.css','sop.js','trade.js','config.js','manifest.webmanifest','icon-192.png','icon-512.png'];
+self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(SHELL).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))))});
 self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('sd-shell')&&k!==SHELL)await caches.delete(k);await clients.claim()})()));
 self.addEventListener('fetch',e=>{
   const u=new URL(e.request.url);
@@ -8,7 +8,7 @@ self.addEventListener('fetch',e=>{
   // newest version first, the saved copy when there is no internet
   e.respondWith((async()=>{
     const c=await caches.open(SHELL),key=u.origin+u.pathname;
-    try{const r=await fetch(key,{cache:'no-cache',signal:AbortSignal.timeout(5000)});if(r.ok)c.put(key,r.clone());return r}
+    try{const r=await fetch(u.href,{cache:'no-cache',signal:AbortSignal.timeout(5000)});if(r.ok)c.put(key,r.clone());return r}
     catch{return await c.match(key)||await c.match('./')||Response.error()}
   })());
 });

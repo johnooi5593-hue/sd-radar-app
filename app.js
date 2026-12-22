@@ -1,6 +1,6 @@
 /* SD Radar phone app. Data is encrypted: it opens only with the private code saved on this phone. */
 'use strict';
-const VERSION='1.8';
+const VERSION='1.9';
 const $=(q,r=document)=>r.querySelector(q),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const standalone=matchMedia('(display-mode:standalone)').matches||navigator.standalone===true;
@@ -28,7 +28,7 @@ async function seal(obj){
 
 /* ---------- live channel to your PC (MQTT, only encrypted messages) ---------- */
 const BROKERS=['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt'];
-const Live={ws:null,ok:false,n:0,heard:0,want:false,
+const Live={ws:null,ok:false,n:0,heard:0,since:0,want:false,
   str(s){const b=new TextEncoder().encode(s);return[b.length>>8,b.length&255,...b]},
   pack(k,body){let n=body.length;const h=[k];do{let d=n%128;n=Math.floor(n/128);h.push(n?d|128:d)}while(n);return new Uint8Array([...h,...body])},
   open(){
@@ -41,7 +41,7 @@ const Live={ws:null,ok:false,n:0,heard:0,want:false,
       for(;;){
         let n=0,sh=0,i=1;for(;;){if(i>=buf.length)return;const d=buf[i++];n|=(d&127)<<sh;sh+=7;if(!(d&128))break}
         if(buf.length<i+n)return;const k=buf[0]&0xf0,b=buf.slice(i,i+n);buf=buf.slice(i+n);
-        if(k===0x20){if(b[1]){ws.close();return}clearTimeout(dead);ws.send(this.pack(0x82,[0,1,...this.str(topic+'/d'),0]));this.ok=true;this.send({type:'wake',new:1})}
+        if(k===0x20){if(b[1]){ws.close();return}clearTimeout(dead);ws.send(this.pack(0x82,[0,1,...this.str(topic+'/d'),0]));this.ok=true;this.since=Date.now();this.send({type:'wake',new:1})}
         else if(k===0x30){const q=(b[0]<<8)+b[1];unseal(new TextDecoder().decode(b.slice(2+q))).then(onLive).catch(()=>{})}
       }
     };
@@ -202,7 +202,7 @@ function status(){
 const shownBal=()=>W.pos.length?W.acc.equity:W.acc.balance;
 // new prices: move the numbers and markers without drawing the lists again
 function liveNumbers(before){
-  status();alertPrices();$('#balName').textContent=W.pos.length?'Equity':'Balance';
+  status();alertPrices();liveSheet();$('#balName').textContent=W.pos.length?'Equity':'Balance';
   if(before!==shownBal())count($('#bal'),shownBal(),v=>money(v),600,before);
   const key=openKeyList();if(key!==shownOpen){openBox();return}
   const set=(el,o,sl,tp,c,d)=>{const m=$('.meter b',el);if(m&&sl&&tp){m.style.left=Math.max(0,Math.min(100,(c-sl)/(tp-sl)*100))+'%';m.className=(c-o)*d>=0?'g':'r'}};
@@ -276,7 +276,7 @@ function render(old,first){
     else if(t)toast(`${arrow(t.d)}<span class="m"><b>${esc(t.s)} closed ${money(t.p,1)}</b><br><small>Tap to watch the replay.</small></span>`,()=>openKey('t:'+t.k));
     else if(n&&old.alerts)toast(`<span class="dir b">\u26A1</span><span class="m"><b>${esc(n.sym)} \u00B7 ${esc(n.tf)}</b><br><small>${esc(n.text)}</small></span>`,()=>openKey('a:'+n.id));
   }
-  noteCard();readyCards();
+  noteCard();readyCards();liveSheet();
 }
 // "get ready" cards with a countdown to the candle close
 let readyKey='';
@@ -297,9 +297,10 @@ function curve(){
   $('#growth').innerHTML=`<svg class="curve" viewBox="0 0 340 120" preserveAspectRatio="none"><defs><linearGradient id="gr" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#22d3c5" stop-opacity=".3"/><stop offset="1" stop-color="#22d3c5" stop-opacity="0"/></linearGradient><clipPath id="cp"><rect x="0" y="-5" width="340" height="130"/></clipPath></defs><line x1="0" x2="340" y1="${Y(0)}" y2="${Y(0)}" stroke="#2a424b" stroke-dasharray="4 5"/><g clip-path="url(#cp)"><path d="${d}L340 120L0 120Z" fill="url(#gr)"/><path class="l" vector-effect="non-scaling-stroke" d="${d}"/></g></svg><p class="dim" style="margin-top:10px;font-size:13px">Biggest drop from a high: <b class="loss">${money(W.stats.max_dd_usd||0)}</b></p>`;
 }
 const barList=A=>{const m=Math.max(1,...A.map(a=>Math.abs(a.pnl)));return A.map((a,i)=>`<div class="bar" style="--n:${i}"><p><span>${esc(a.name)} <small class="dim">${a.w} of ${a.n} won</small></span><b class="${cls(a.pnl)}">${money(a.pnl,1)}</b></p><i style="--w:${Math.max(1.5,Math.abs(a.pnl)/m*100)}%;background:var(--${cls(a.pnl)})"></i></div>`).join('')};
+let maxRows=200;
 function tradeList(){
-  const key=srcNow()+F+'|'+W.trades.length+'|'+W.trades[0]?.k;if(key===shownTrades)return;shownTrades=key;
-  $('#list').innerHTML=W.trades.filter(t=>F===0||(F===1?t.p>0:t.p<0)).slice(0,300).map((t,i)=>row(t,Math.min(i,10))).join('')||'<p class="note">Nothing here yet.</p>';
+  const L=W.trades.filter(t=>F===0||(F===1?t.p>0:t.p<0)),key=maxRows+srcNow()+F+'|'+W.trades.length+'|'+W.trades[0]?.k;if(key===shownTrades)return;shownTrades=key;
+  $('#list').innerHTML=L.slice(0,maxRows).map((t,i)=>row(t,Math.min(i,10))).join('')+(L.length>maxRows?`<button class="btn g" id="more">Show ${Math.min(200,L.length-maxRows)} more of ${L.length}</button>`:'')||'<p class="note">Nothing here yet.</p>';if($('#more'))$('#more').onclick=()=>{maxRows+=200;tradeList()};
 }
 
 /* ---------- radar: one dot per market. Green = profit, red = loss, bigger = more money ---------- */
@@ -331,8 +332,9 @@ function radar(t){
 }
 
 /* ---------- replay sheet ---------- */
-function sheet(html){const s=$('#sheet');s.innerHTML=html;s.classList.add('on');s.scrollTop=0;$('.x',s).onclick=closeSheet;return s}
-function closeSheet(){cancelAnimationFrame(raf);$('#sheet').classList.remove('on')}
+let shown=null;       // the signal or trade on the open page
+function sheet(html){shown=null;const s=$('#sheet');s.innerHTML=html;s.classList.add('on');s.scrollTop=0;$('.x',s).onclick=closeSheet;return s}
+function closeSheet(){cancelAnimationFrame(raf);shown=null;$('#sheet').classList.remove('on');setTimeout(newer,600)}
 async function openKey(k){
   if(!D||!k)return;
   if(k==='home'){closeSheet();go('home');return}
@@ -341,21 +343,22 @@ async function openKey(k){
   const id=k.slice(2);
   if(k[0]==='a'){openAlert(id);return}
   if(k[0]==='s'){const s=D.sigs.find(s=>s.id===id);if(s){let w;try{w=(await barsFile('bsig'))[id]}catch{}show(sigT(s,w))}}
-  else{const t=allTrades(D).find(t=>t.k===id);if(t){let w;try{if(t.m)w=(await barsFile('b'+t.m.replace('-','')))[id]}catch{}show({...t,...(w||{}),d:t.d,c:t.c})}}
+  else{const t=allTrades(D).find(t=>t.k===id);if(t){let w;try{if(t.m)w=(await barsFile('b'+t.m.replace('-','')))[id]}catch{}show({...t,...(w||{}),m0:t.m,m:w?.m,d:t.d,c:t.c})}}
 }
 function show(T){
-  const s=T.sig,open=!!s&&s.r==null;
+  const s=T.sig,open=!!s&&s.r==null,wait=!T.b&&(T.w||Date.now()/1000-(T.t1||T.t0)<900);
   const sh=sheet(`<div class="top"><button class="x" aria-label="Close">\u2715</button><span class="dim">${s?esc(s.src)+' signal':T.src==='ct'?'cTrader trade':'Trade'}${T.b?' \u00B7 '+esc(T.tf):''}</span><span style="width:44px"></span></div>
   ${s&&isRy(s)?`<div class="ryh" style="margin:14px 0">${ryHead(s.zone,s.dir)}</div>`:''}<h1 style="margin-bottom:4px">${esc(T.s)}</h1><span class="tag ${T.d>0?'b':'s'}">${s?esc(s.name):T.d>0?'BUY':'SELL'}</span><span class="dim">${when(T.t0)}</span><div class="big" id="pn">&nbsp;</div>
-  ${T.b?'<canvas class="cv" id="rc"></canvas>':'<p class="note" style="margin:10px 0">No candles for this one, so there is no replay.</p>'}${s?rules(s):''}
+  ${T.b?'<canvas class="cv" id="rc"></canvas>':`<p class="note" style="margin:10px 0">${wait?'The candles are on the way from your PC. They appear here by themselves.':'MT5 and cTrader have no candles for this market at that time.'}</p>`}${s?rules(s):''}
   ${s?'<p class="dim" style="margin-top:14px;font-size:13px">Tap a price to copy it.</p>':''}<div class="kv"${s?' data-copy style="margin-top:6px"':''}><div><small>Entry</small><b>${px(T.s,T.o)}</b></div><div><small>${s?'Stop':'Exit'}</small><b>${px(T.s,s?T.sl:T.c)}</b></div><div><small>${s?'Target':'Size'}</small><b>${s?px(T.s,T.tp):T.v+' lot'}</b></div><div><small>${open?'Status':'Closed'}</small><b>${open?'Open now':when(T.t1)}</b></div></div>
-  ${s?sopSig(s):''}${open?'<button class="btn" id="enter">Enter this trade</button>':''}${T.b?`<button class="btn${open?' g':''}" id="again">Play again</button>`:''}${s?'<p class="note">Result is on chart prices, spread not included. Trading is risky.</p>':''}`);
+  ${s?sopSig(s):''}${open?'<button class="btn" id="enter">Enter this trade</button>':''}${T.b?`<button class="btn${open?' g':''}" id="again">Play again</button>`:''}${T.m&&T.src==='ct'?'<p class="note">Candles from MT5. Your cTrader prices can be a little different.</p>':''}${s?'<p class="note">Result is on chart prices, spread not included. Trading is risky.</p>':''}`);
+  shown={k:s?'s:'+s.id:'t:'+T.k,open,b:!!T.b,m:T.m0,at:Date.now(),done:false};const me=shown;
   if(s)rings(sh);
   if(open)$('#enter').onclick=()=>enterTrade({sym:s.sym,dir:s.dir,sl:s.stop,tp:s.target,from:s.id});
   const pn=$('#pn'),v=open?sigNow(s)??0:s?T.r:T.p,move=(T.c-T.o)*T.d,fmt=q=>s?rr(v<0?-Math.abs(q):q):money(q,1);
-  const done=()=>{pn.className='big '+cls(v)+(v>0&&!open?' pop':'');count(pn,v,fmt,700)};
+  const done=()=>{me.done=true;pn.className='big '+cls(v)+(v>0&&!open?' pop':'');count(pn,v,fmt,700)};
   const tick=c=>{const m=(c-T.o)*T.d;pn.className='big '+cls(m);pn.textContent=s?rr(m/Math.abs(T.o-T.sl)):money(move?m/move*T.p:0,1)};
-  const play=()=>{pn._run=(pn._run||0)+1;pn.className='big dim';pn.textContent='Waiting\u2026';replay($('#rc'),T,270,tick,done)};
+  const play=()=>{me.done=false;pn._run=(pn._run||0)+1;pn.className='big dim';pn.textContent='Waiting\u2026';replay($('#rc'),T,270,tick,done)};
   if(T.b){requestAnimationFrame(()=>$('#rc')&&chart($('#rc'),T,Math.max(0,T.i-14),270));setTimeout(()=>$('#rc')&&play(),calm?0:420);$('#again').onclick=play}else done();
 }
 
@@ -443,7 +446,41 @@ function askCode(msg){
 }
 
 /* ---------- start ---------- */
-let begun=false;
+let begun=false,woke=0;
+function awake(){if(Date.now()-woke<1500)return;woke=Date.now();navigator.clearAppBadge?.().catch(()=>{});Live.open();load();checked=0;newer()}
+/* ---------- the app updates itself: no restart needed ---------- */
+let checked=0,next='';
+const busy=()=>$('#sheet').classList.contains('on')||$('#gate').classList.contains('on')||!!$('#res.on')||(typeof TR!=='undefined'&&(TR.open||TR.busy))||/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||'');
+async function newer(){
+  if(!next&&Date.now()-checked>120000){
+    checked=Date.now();
+    try{const t=await (await fetch('index.html?n='+Date.now(),{cache:'no-store'})).text(),v=t.match(/app\.js\?v=([\d.]+)/)?.[1];if(v&&v!==VERSION)next=v}catch{}
+  }
+  if(!next||busy()||!D)return;                    // never while a page, an order or typing is open: it waits until that is closed
+  let last={};try{last=JSON.parse(sessionStorage.getItem('upd'))||{}}catch{}
+  if(last.v===next&&Date.now()-last.t<300000){next='';return}
+  const p=O.find(o=>$('#'+o).classList.contains('on'));
+  sessionStorage.setItem('upd',JSON.stringify({v:next,t:Date.now(),p,y:$('#'+p).scrollTop,k:$('#entries').hidden?1:0}));
+  try{await (await navigator.serviceWorker?.getRegistration())?.update()}catch{}
+  if(!busy())location.reload();
+}
+function backWhere(){      // after an update: the same page as before
+  let u=null;try{u=JSON.parse(sessionStorage.getItem('upd'))}catch{}
+  if(!u||u.shown||Date.now()-u.t>60000)return;
+  sessionStorage.setItem('upd',JSON.stringify({...u,shown:1}));
+  if(u.p&&u.p!=='home')go(u.p);if(u.k)kinds(1);setTimeout(()=>{$('#'+u.p).scrollTop=u.y},300);
+  if(u.v===VERSION)toast(`<span class="m"><b>App updated to ${VERSION}</b></span>`,null,3000);
+}
+// the open page stays right: price of an open signal, its result, and candles that arrive later
+function liveSheet(){
+  const o=shown;if(!o||!$('#sheet').classList.contains('on'))return;
+  const id=o.k.slice(2),x=o.k[0]==='s'?D.sigs.find(s=>s.id===id):allTrades(D).find(t=>t.k===id);if(!x)return;
+  if(o.open){
+    if(x.r!=null){shown=null;openKey(o.k);return}
+    const v=sigNow(x),pn=$('#pn');if(o.done&&pn&&v!=null){pn._run=(pn._run||0)+1;pn.className='big '+cls(v);pn.textContent=rr(v)}
+  }
+  if(!o.b&&Date.now()-o.at>(o.m?20000:0)&&(o.k[0]==='t'?x.m:D.ver?.bsig!==o.ver)){const first=o.k[0]==='s'&&!('ver'in o);o.ver=D.ver?.bsig;if(!first){shown=null;openKey(o.k)}}
+}
 async function start(c){
   await useCode(c);
   const last=store.get('last');
@@ -455,9 +492,11 @@ async function start(c){
   store.set('code',c);Live.open();
   if(begun)return;begun=true;
   requestAnimationFrame(radar);
-  setInterval(()=>{if(document.hidden)return;if(Live.ok)Live.send({type:'wake'}).catch(()=>{});else Live.open();status();if(Date.now()-lastLoad>(Date.now()-Live.heard<25000?120000:25000))load()},15000);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden){navigator.clearAppBadge?.().catch(()=>{});Live.open();load()}else Live.close()});
+  setInterval(()=>{if(document.hidden)return;newer();if(Live.ok&&Date.now()-Math.max(Live.heard,Live.since)>40000)Live.close();if(Live.ok)Live.send({type:'wake'}).catch(()=>{});else Live.open();status();if(Date.now()-lastLoad>(Date.now()-Live.heard<25000?120000:25000))load()},15000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)awake();else Live.close()});
+  addEventListener('pageshow',e=>{if(e.persisted)awake()});
   addEventListener('online',()=>load());
+  backWhere();newer();
   const q=new URLSearchParams(location.search).get('open');if(q){history.replaceState(null,'',location.pathname+location.hash);openKey(q)}
   if(!standalone&&!store.get('looked')){store.set('looked',1);if(iOS||/Android/.test(navigator.userAgent))guide()}
 }
