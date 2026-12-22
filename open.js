@@ -30,7 +30,7 @@ async function guess(){
   else toast(`<span class="m"><b>${esc(n.title)}</b><br><small>Tap to open this message.</small></span>`,()=>openTap(n),9000);
 }
 function msgPage(o,wait){     // never an empty Home: at once the message itself, then the real page
-  sheet(`<div class="top"><button class="x" aria-label="Close">\u2715</button><span class="dim">Notification</span><span style="width:44px"></span></div><h1 style="font-size:25px">${esc(o.title||'Opening\u2026')}</h1><p style="font-size:16px;margin-top:8px">${esc(o.body||'')}</p>${wait?'<p class="note" id="tapWait">Opening the details\u2026</p>':o.key&&!/^(home|m)$/.test(o.key)?'<p class="note">The details did not arrive. Check the internet and that your PC is on.</p><button class="btn" id="tapMore">Try again</button>':''}`);
+  sheet(`<div class="top"><button class="x" aria-label="Close">\u2715</button><span class="dim">Notification</span><span style="width:44px"></span></div><h1>${esc(o.title||'Opening\u2026')}</h1><p style="margin-top:8px">${esc(o.body||'')}</p>${wait?'<p class="note" id="tapWait">Opening the details\u2026</p>':o.key&&!/^(home|m)$/.test(o.key)?'<p class="note">The details did not arrive. Check the internet and that your PC is on.</p><button class="btn" id="tapMore">Try again</button>':''}`);
   if($('#tapMore'))$('#tapMore').onclick=()=>{lastTap.k='';openTap(o)};
 }
 async function openTap(o){
@@ -84,11 +84,10 @@ function openPos(k){
 /* ---------- a level (from a bell) ---------- */
 function openLevel(k){
   const [s,a,b,name='',z='']=k.split('|'),lo=+a,hi=+b;if(!s||!(lo>0)||!(hi>=lo))return false;const zone=z==='1',m=(lo+hi)/2;
-  sheet(`${topBar('Level \u00B7 '+esc(name))}<h1 style="margin-bottom:4px">${s==='XAUUSD'?'Gold':s==='XAGUSD'?'Silver':esc(s)}</h1><span class="tag" id="ltag"></span><span class="dim" id="laway"></span>${WAITC}<div class="tl"><div><small>${zone?'Zone':'Level'}</small><b${zone?' style="font-size:12.5px"':''}>${zone?px(s,lo)+'\u2013'+px(s,hi):px(s,m)}</b></div><div><small>Price now</small><b data-q="${esc(s)}">\u2013</b></div><div><small>From</small><b>${esc(name)}</b></div></div>${sopBox('TOUCH',{d:1})?'<div id="lsop"></div>':''}<button class="btn" id="lgo">Check and enter a trade</button><p class="note">A level is not an entry signal. You choose the side, stop and target yourself.</p>`);
+  sheet(`${topBar('Level \u00B7 '+esc(name))}<h1 style="margin-bottom:4px">${s==='XAUUSD'?'Gold':s==='XAGUSD'?'Silver':esc(s)}</h1><span class="tag" id="ltag"></span><span class="dim" id="laway"></span>${WAITC}<div class="tl"><div><small>${zone?'Zone':'Level'}</small><b>${zone?px(s,lo)+'\u2013'+px(s,hi):px(s,m)}</b></div><div><small>Price now</small><b data-q="${esc(s)}">\u2013</b></div><div><small>From</small><b>${esc(name)}</b></div></div>${sopBox('TOUCH',{d:1})?'<div id="lsop"></div>':''}<button class="btn" id="lgo">Check and enter a trade</button><p class="note">A level is not an entry signal. You choose the side, stop and target yourself.</p>`);
   $('#lgo').onclick=()=>enterTrade({sym:s});
   const draw=()=>{const q=D.q?.[s]??look?.b?.at(-1)?.[3],up=q!=null&&q<m,n=(D.co?.lv||[]).find(l=>l.s===s)?.n,t=$('#ltag');if(q==null)return;
     t.className='tag '+(up?'s':'b');t.textContent=up?'Resistance':'Support';$('[data-q]',$('#sheet')).textContent=px(s,q);if(n)$('#laway').textContent=awayText({k:Math.max(lo-q,q-hi,0)/n});put($('#lsop'),sopBox('TOUCH',{d:up?-1:1}));
     if(look?.b)snrChart(showC(),{al:{...(zone?{zone:[lo,hi]}:{level:m}),side:up?-1:1,lines:[]},s,o:q,b:withPrice(look.b,q),i:look.b.length-1,j:null},1e9,270)};
   pageTick=draw;askLook('l:'+k,s,'M15',draw);draw();return true;
 }
-document.addEventListener('click',e=>{const b=e.target.closest('.pos[data-p]');if(b)openPos(b.dataset.p)});

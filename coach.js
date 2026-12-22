@@ -32,11 +32,12 @@ function checks({s,dist,lot,acc,from,lose,bal}){
   if(!N)add('n','Big news not known','','The news calendar of MT5 did not arrive.');
   else if(x&&x.t-nowS()<1800)add('w','Big news very close',x.t>nowS()?'in '+inTime(x.t-nowS()):'just now',`${x.n} (${x.c}) at ${hhmm(x.t)}. Price can jump over a stop.`);
   else add('','No big news close by',x?inTime(x.t-nowS()):'',x?`Next: ${x.n} (${x.c}) ${x.t-nowS()>43200?when(x.t):'at '+hhmm(x.t)}.`:'Nothing big in the next days.');
+  for(const b of sameBet(s,TR.d))add(b.same?'w':'n',`${b.same?'Same bet as':'Against'} your open ${mk(b.s)} ${b.d>0?'buy':'sell'}`,coTx(b.c),`${mk(s)} and ${mk(b.s)} ran ${b.c>0?'the same':'opposite'} in the last ${MKT.n} hours. ${b.same?'Both trades can lose together.':'One can lose what the other wins.'}`);
   const m=rec(H.filter(t=>t.s===s)),all=rec(H);
   add('n',`Your ${mk(s)} record`,m.n?wp(m)+'% won':'',m.n?`${m.n} trades, ${usd0(m.sum)}.${all.sum<0&&m.sum<all.sum*.5?` Most of your loss came from ${mk(s)}.`:''}`:'You have no closed trades in this market yet.');
   return out;
 }
-const markSvg=n=>`<svg viewBox="0 0 46 46" fill="none" stroke="${n?'#f5b942':'#35e0a1'}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><circle cx="23" cy="23" r="20"/><path d="${n?'M23 13v12M23 32v.5':'M14 24l6 6 12-13'}"/></svg>`;
+const markSvg=n=>`<svg viewBox="0 0 46 46" fill="none" stroke="${n?'#e6b450':'#3fcf8e'}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><circle cx="23" cy="23" r="20"/><path d="${n?'M23 13v12M23 32v.5':'M14 24l6 6 12-13'}"/></svg>`;
 const put=(el,html)=>{if(el&&el._h!==html){el._h=html;el.innerHTML=html}};
 function drawCheck(L,lose){          // returns the number of warnings
   const w=L.filter(c=>c.k==='w'),n=w.length,own=w.some(c=>/Stop|lot/.test(c.t)),v=$('#tv');
@@ -61,8 +62,8 @@ function session(){       // same hours as the statistics (UTC)
 }
 function dayStrip(){
   const [a,b]=session(),N=co().news,x=N?.at&&nowS()-N.at<86400?N.L.filter(x=>x.c==='USD'&&x.t>nowS()).sort((p,q)=>p.t-q.t)[0]:null,d=new Date();d.setHours(0,0,0,0);
-  const day=new Date((x?.t||0)*1000).getDate()===new Date().getDate()&&x?.t-nowS()<86400,sum=W.trades.filter(t=>t.t1>=d/1000).reduce((s,t)=>s+t.p,0),s=srcNow();
-  return`<div><b>${a}</b><small>${b}</small></div><div><b${x?' style="color:var(--amber)"':''}>${x?(day?'':['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date(x.t*1000).getDay()]+' ')+hhmm(x.t):'\u2013'}</b><small>${x?'US news, big':N?.at&&nowS()-N.at<86400?'no big US news':'news not known'}</small></div><div><b class="${sum?cls(sum):''}">${money(sum,1)}</b><small>today${D.ct&&s!=='all'?', '+SRC[s]:''}</small></div>`;
+  const day=new Date((x?.t||0)*1000).getDate()===new Date().getDate()&&x?.t-nowS()<86400;
+  return`${ICO.clock}<span><b>${a}</b> ${b}</span><span class="dot"></span><span>${x?`<b class="amber">US news, big</b> ${(day?'':['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date(x.t*1000).getDay()]+' ')+hhmm(x.t)}`:N?.at&&nowS()-N.at<86400?'No big US news':'News not known'}</span>`;
 }
 const pend=[];            // bells just tapped: shown at once, until the PC sends them back
 const mid=l=>(l.lo+l.hi)/2,same=(a,b,n)=>a.s===b.s&&Math.abs(mid(a)-mid(b))<(n||1e-9);
@@ -76,15 +77,17 @@ function chances(){
 }
 const awayText=l=>l.k<=0?'Price is there now':l.k<1?'Very close: less than 1 candle away':`About ${l.k<10?l.k.toFixed(1):Math.round(l.k)} candles away (M15)`;
 const lvKey=l=>`${l.s}|${l.lo}|${l.hi}`,BELL='<svg viewBox="0 0 24 24"><path d="M6 10a6 6 0 1 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7M10 20a2 2 0 0 0 4 0"/></svg>';
-let lvShown='';
+let lvShown=null;
+const awayShort=l=>l.k<=0?'There now':l.k<1?'< 1 candle':`${l.k<10?l.k.toFixed(1):Math.round(l.k)} candles`;
 function nextPage(){
   if(!D||!W)return;const strip=dayStrip();put($('#dayHome'),strip);
+  const L=chances();$('i',$('#kinds').children[2]).textContent=L.length;
   if(!$('#signals').classList.contains('on')||$('#next').hidden)return;
-  put($('#dayNext'),strip);const L=chances(),key=L.map(l=>lvKey(l)+!!l.bell+l.up+(l.k<=0)).join();
+  put($('#dayNext'),strip);const key=L.map(l=>lvKey(l)+!!l.bell+l.up+(l.k<=0)).join();
   if(key!==lvShown){lvShown=key;
-    $('#lvs').innerHTML=L.map(l=>`<div class="lv" data-lv="${esc(lvKey(l))}"><p><span><b>${l.s==='XAUUSD'?'Gold':l.s==='XAGUSD'?'Silver':esc(l.s)}</b><span class="tag ${l.up?'s':'b'}">${l.up?'Resistance':'Support'}</span><br><small></small></span>${l.k>0||l.bell?`<button class="bell${l.bell?' on':''}" data-bell="${esc(lvKey(l))}" aria-label="Ring when price is close" aria-pressed="${!!l.bell}">${BELL}</button>`:''}</p><div class="tr"><i></i></div><small class="aw"></small></div>`).join('')||`<p class="note">${D.mt5?'No levels yet. SD Radar has to be on a chart in MT5.':'MT5 is closed, so there are no levels now.'}</p>`}
+    $('#lvs').innerHTML=L.map(l=>`<div class="r lv" role="button" tabindex="0" data-key="l:${esc(lvKey(l))}|${esc(String(l.name||'').replace(/\|/g,' '))}|${l.zone?1:''}" data-lv="${esc(lvKey(l))}"><span class="c1"><span class="tag ${l.up?'sell':'buy'}">${l.up?'Resist':'Supp'}</span></span><span class="c2"><b>${l.s==='XAUUSD'?'Gold':l.s==='XAGUSD'?'Silver':esc(l.s)}</b><span class="m d"></span><span class="m ph"></span></span><span class="c3"><span class="tr"><i></i></span></span><span class="c4">${l.k>0||l.bell?`<button class="bell${l.bell?' on':''}" data-bell="${esc(lvKey(l))}" aria-label="Ring when price is close" aria-pressed="${!!l.bell}">${BELL}</button>`:''}</span><span class="c5 num"><b class="aw"></b><small>away (M15)</small></span></div>`).join('')||emptyBox(D.mt5?'No level is close':'MT5 is closed',D.mt5?'SD Radar has to be on a chart in MT5. Levels show here when price comes near.':'There are no levels now. They come back when MT5 is open.');mark()}
   for(const l of L){const e=$(`[data-lv="${CSS.escape(lvKey(l))}"]`);if(!e)continue;e.classList.toggle('hot',l.k<1);
-    $('p small',e).textContent=`${l.zone?px(l.s,l.lo)+' \u2013 '+px(l.s,l.hi):px(l.s,mid(l))} \u00B7 ${l.name} \u00B7 price ${px(l.s,l.q)}`;$('.tr i',e).style.width=Math.max(5,100-l.k*20)+'%';$('.aw',e).textContent=awayText(l)}
+    const t=`${l.zone?px(l.s,l.lo)+' \u2013 '+px(l.s,l.hi):px(l.s,mid(l))} \u00B7 ${l.name} \u00B7 price ${px(l.s,l.q)}`;$('.d',e).textContent=$('.ph',e).textContent=t;$('.tr i',e).style.width=Math.max(5,100-l.k*20)+'%';$('.aw',e).textContent=awayShort(l);e.title=awayText(l)}
 }
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-bell]');if(!b)return;const l=chances().find(l=>lvKey(l)===b.dataset.bell);if(!l)return;
@@ -105,11 +108,11 @@ function habits(){
   const bad=Object.entries(M).map(([s,x])=>({s,...rec(x)})).filter(m=>m.n>=20&&m.n<L.length*.5&&m.sum<0).sort((a,b)=>a.sum/a.n-b.sum/b.n)[0];
   const big=L.filter(t=>t.v>u+1e-9),B=rec(big),useBig=B.n>=10&&B.sum<0,G=rec(L.filter(t=>(useBig&&t.v>u+1e-9)||(bad&&t.s===bad.s))),rest={n:all.n-G.n,sum:all.sum-G.sum};
   const what=[bad&&mk(bad.s),useBig&&`bigger than ${u} lot`].filter(Boolean).join(', or '),share=Math.round(G.sum/all.sum*100);
-  const hero=!G.n?'<b class="win" style="font-size:26px;letter-spacing:0;color:var(--tx)">No market or lot size stands out</b><p>None of them lost clearly more than the rest.</p>'
+  const hero=!G.n?'<b class="win">No market or lot size stands out</b><p>None of them lost clearly more than the rest.</p>'
     :all.sum<0&&share<100?`<b>${G.n} trades</b><p>made <b>${share}%</b> of your whole loss: ${esc(what)}.</p><div class="split"><i style="width:${share}%"></i><i style="width:${100-share}%"></i></div><div class="lg"><span>${G.n} trades: ${usd0(G.sum)}</span><span>other ${rest.n}: ${usd0(rest.sum)}</span></div>`
     :`<b>${G.n} trades</b><p>lost <b>${usd0(-G.sum)}</b>: ${esc(what)}. The other ${rest.n} trades made ${usd0(rest.sum)}.</p>`;
   const line=(n,r)=>r.n>=5?`<div class="ln"><span>${n}<small>${r.n} trades, ${wp(r)}% won</small></span><b class="${cls(r.sum)}">${usd0(r.sum)}</b></div>`:'',s60=L.filter(t=>t.t0>nowS()-60*86400);
-  return`<div class="panel hero">${hero}</div><h2>Where the money went</h2><div class="panel" style="padding:6px 16px">${line(`Bigger than ${u} lot`,B)}${bad?line(esc(cap(mk(bad.s))),bad):''}${line('Closed in under 5 minutes',rec(L.filter(t=>t.t1-t.t0<300)))}${line('Kept 5 minutes or longer',rec(L.filter(t=>t.t1-t.t0>=300)))}</div>
+  return`<div class="panel hero">${hero}</div><h2>Where the money went</h2><div class="panel" style="padding:2px 14px">${line(`Bigger than ${u} lot`,B)}${bad?line(esc(cap(mk(bad.s))),bad):''}${line('Closed in under 5 minutes',rec(L.filter(t=>t.t1-t.t0<300)))}${line('Kept 5 minutes or longer',rec(L.filter(t=>t.t1-t.t0>=300)))}</div>
   <h2>Do you win often enough?</h2><div class="panel">${need(`${W.stats.count>L.length?'Last':'All'} ${all.n} trades`,L)}${s60.length>=20?'<div style="height:12px"></div>'+need(`Last 60 days, ${s60.length} trades`,s60):''}</div><p class="note" style="margin-top:12px">\u201CNeed\u201D is the win rate where your average win pays for your average loss. A trade that hits its stop fast is always a short trade. Groups can overlap. This is the past, not a promise.</p>`;
 }
 
@@ -122,15 +125,15 @@ function proof(){
   const box=(name,r)=>`<div class="pf"><p><b>${name}</b><b class="${r.n?cls(r.sum):'dim'}">${r.n?rr(r.sum):'0R'}</b></p><div class="dots">${Array.from({length:30},(_,i)=>{const v=r.last[i];return`<i class="${v==null?'':v>0?'w':'l'}"></i>`}).join('')}</div><small>${say(r,name)}${name!=='Royce'&&old&&r.n<60?` ${old} ${old>1?'are':'is'} from before the app started.`:''}</small></div>`;
   const cell=(t,r)=>`<div><small class="dim">${t}</small><b class="${r.n?cls(r.sum):'dim'}">${r.n?rr(r.sum):'0R'}</b><small class="dim">${r.n} result${r.n===1?'':'s'}${r.open?`, ${r.open} open`:''}</small></div>`,k=P.skip;
   return`<p class="dim" style="margin:0 0 12px">Every signal is counted, also the ones you did not take. No opinion before 30 results.</p>${box('SD Radar',P['SD Radar'])}${box('Royce',P.Royce)}
-  <h2>Trades you skipped</h2><div class="panel"><div class="cp">${cell('You took',P.took)}${cell('You skipped',k)}</div><p class="dim" style="font-size:13.5px;margin-top:12px">${!k.n&&!P.took.n?'Open a signal and tap Skip it or Enter. Then its result is counted here.':k.n&&k.sum<0?`Skipping saved you ${rr(-k.sum).slice(1)} so far.`:k.n&&k.sum>0?`Skipping cost you ${rr(k.sum).slice(1)} so far.`:'Skipped trades made no difference so far.'}</p></div>
+  <h2>Trades you skipped</h2><div class="panel"><div class="cp">${cell('You took',P.took)}${cell('You skipped',k)}</div><p class="dim" style="margin-top:12px">${!k.n&&!P.took.n?'Open a signal and tap Skip it or Enter. Then its result is counted here.':k.n&&k.sum<0?`Skipping saved you ${rr(-k.sum).slice(1)} so far.`:k.n&&k.sum>0?`Skipping cost you ${rr(k.sum).slice(1)} so far.`:'Skipped trades made no difference so far.'}</p></div>
   <p class="note" style="margin-top:12px">1R = the money you risk on one trade. The result is the result of the signal, on chart prices, spread not included. \u201CTook\u201D means entered from this app.</p>`;
 }
 
 /* ---------- tabs in Stats, and drawing ---------- */
 let sTab=0;
-function statTab(i){sTab=i;[...$('#stk').querySelectorAll('button')].forEach((b,j)=>b.classList.toggle('on',i===j));$('#stk i').style.transform=`translateX(${i*100}%)`;
-  $('#sum').hidden=i!==0;$('#habits').hidden=i!==1;$('#proof').hidden=i!==2;$('#stats .src').classList.toggle('off',i===2);$('#stats').scrollTop=0;coachDraw()}
-[...$('#stk').querySelectorAll('button')].forEach((b,i)=>b.onclick=()=>statTab(i));
+function statTab(i){sTab=i;[...$('#stk').children].forEach((b,j)=>b.setAttribute('aria-selected',i===j));
+  $('#sum').hidden=i!==0;$('#habits').hidden=i!==1;$('#proof').hidden=i!==2;$('#stats').scrollTop=0;coachDraw()}
+[...$('#stk').children].forEach((b,i)=>b.onclick=()=>statTab(i));
 $('#dayHome').onclick=()=>openKey('next');
 function coachDraw(){if(!D||!W)return;nextPage();if(sTab===1)put($('#habits'),habits());if(sTab===2)put($('#proof'),proof())}
 setInterval(()=>{if(D&&!document.hidden)nextPage()},20000);

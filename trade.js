@@ -82,11 +82,11 @@ function tradeChart(p){
   const g=cv.getContext('2d');g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);const B=TR.b;
   if(!TR.grab){let hi=Math.max(p,TR.sl,TR.tp),lo=Math.min(p,TR.sl,TR.tp);for(const b of B){hi=Math.max(hi,b[1]);lo=Math.min(lo,b[2])}const m=(hi-lo)*.09||1;TR.hi=hi+m;TR.lo=lo-m}
   const y=TR.y=v=>(TR.hi-v)/(TR.hi-TR.lo)*h;TR.v=q=>TR.hi-q/h*(TR.hi-TR.lo);const R=106,bw=(w-R-26)/Math.max(48,B.length),x0=B.length?B.length*bw+7:5;
-  g.fillStyle='#35e0a11f';g.fillRect(x0,Math.min(y(p),y(TR.tp)),w-R-x0,Math.abs(y(p)-y(TR.tp)));g.fillStyle='#ff5c6c2b';g.fillRect(x0,Math.min(y(p),y(TR.sl)),w-R-x0,Math.abs(y(p)-y(TR.sl)));
-  B.forEach((b,i)=>{const c=(i+.5)*bw+5,q=Math.max(2,bw*.64);g.fillStyle=b[3]>=b[0]?'#26a69a':'#ef5350';g.fillRect(c-.6,y(b[1]),1.2,Math.max(1,y(b[2])-y(b[1])));g.fillRect(c-q/2,y(Math.max(b[0],b[3])),q,Math.max(1.4,Math.abs(y(b[0])-y(b[3]))))});
-  const T=[[TR.tp,'TP','#35e0a1','#12402a','tp'],[p,'Now','#fff','#2a3a44'],[TR.sl,'SL','#ff7b86','#4a1b20','sl']].map(t=>({t,q:y(t[0]),l:y(t[0])})).sort((a,b)=>a.q-b.q);
+  g.fillStyle='#3fcf8e1f';g.fillRect(x0,Math.min(y(p),y(TR.tp)),w-R-x0,Math.abs(y(p)-y(TR.tp)));g.fillStyle='#f2646f29';g.fillRect(x0,Math.min(y(p),y(TR.sl)),w-R-x0,Math.abs(y(p)-y(TR.sl)));
+  B.forEach((b,i)=>{const c=(i+.5)*bw+5,q=Math.max(2,bw*.64);g.fillStyle=b[3]>=b[0]?'#3fcf8e':'#f2646f';g.fillRect(c-.6,y(b[1]),1.2,Math.max(1,y(b[2])-y(b[1])));g.fillRect(c-q/2,y(Math.max(b[0],b[3])),q,Math.max(1.4,Math.abs(y(b[0])-y(b[3]))))});
+  const T=[[TR.tp,'TP','#3fcf8e','#17362a','tp'],[p,'Now','#fff','#24272c'],[TR.sl,'SL','#f2646f','#3a1c20','sl']].map(t=>({t,q:y(t[0]),l:y(t[0])})).sort((a,b)=>a.q-b.q);
   for(let i=1;i<3;i++)if(T[i].l-T[i-1].l<30)T[i].l=T[i-1].l+30;
-  for(const {t:[v,n,c,bg,k],q,l} of T){g.strokeStyle=c;g.setLineDash([5,4]);g.lineWidth=k&&TR.grab===k?2.6:1.4;g.beginPath();g.moveTo(5,q);g.lineTo(w-R,q);g.stroke();g.setLineDash([]);const m=Math.max(15,Math.min(h-15,l));g.fillStyle=bg;g.beginPath();g.roundRect(w-R,m-14,R-6,28,8);g.fill();g.fillStyle=c;g.font='700 12px -apple-system,"Segoe UI",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(n+' '+fx(v),w-R+(R-6)/2,m)}
+  for(const {t:[v,n,c,bg,k],q,l} of T){g.strokeStyle=c;g.setLineDash([5,4]);g.lineWidth=k&&TR.grab===k?2.6:1.4;g.beginPath();g.moveTo(5,q);g.lineTo(w-R,q);g.stroke();g.setLineDash([]);const m=Math.max(15,Math.min(h-15,l));g.fillStyle=bg;g.beginPath();g.roundRect(w-R,m-12,R-6,24,4);g.fill();g.fillStyle=c;g.font='500 11px ui-monospace,"SF Mono","Cascadia Mono",Consolas,monospace';g.textAlign='center';g.textBaseline='middle';g.fillText(n+' '+fx(v),w-R+(R-6)/2,m)}
   g.textBaseline='alphabetic';
 }
 function tradeNumbers(){

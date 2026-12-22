@@ -3,9 +3,8 @@
  "short_name": "SD Radar",
  "description": "Trades and signals",
  "display": "standalone",
- "orientation": "portrait",
- "background_color": "#081014",
- "theme_color": "#081014",
+ "background_color": "#0c0d0f",
+ "theme_color": "#0c0d0f",
  "icons": [
   {
    "src": "icon-192.png",

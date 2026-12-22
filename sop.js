@@ -33,4 +33,3 @@ async function openReady(id){
   if(!R){const draw=()=>{if(!look?.b)return;const q=D.q?.[r.sym]??look.b.at(-1)[3];snrChart(showC(),{al:{zone:[r.lo,r.hi],side:r.dir,lines:[]},s:r.sym,o:q,b:withPrice(look.b,q),i:look.b.length-1,j:null},1e9,240)};pageTick=draw;askLook('r:'+id,r.sym,r.tf,draw)}
   return true;
 }
-document.addEventListener('click',e=>{const b=e.target.closest('[data-sop]');if(b)openReady(b.dataset.sop)});

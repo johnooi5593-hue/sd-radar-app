@@ -1,8 +1,0 @@
-/* SNR touches and breaks: the same cards as the signals */
-.al .res{font-size:22px}.al .res small{font-size:12.5px;margin-top:2px}
-.al .what{margin-top:5px;font-size:13px;color:var(--dim)}
-.tl{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
-.tl div{background:var(--panel2);border-radius:13px;padding:9px 10px;text-align:left;min-width:0}
-.tl small{display:block;color:var(--dim);font-size:12px}.tl b{font-size:15px;font-weight:700;white-space:nowrap}
-.al .no{margin-top:10px;font-size:12.5px;color:var(--dim);text-align:center}
-.tl.z{grid-template-columns:1.6fr 1fr 1fr}.tl.z div:first-child b{font-size:12.5px;letter-spacing:-.2px}
