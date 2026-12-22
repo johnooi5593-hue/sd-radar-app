@@ -1,6 +1,6 @@
 /* SD Radar phone app. Data is encrypted: it opens only with the private code saved on this phone. */
 'use strict';
-const VERSION='1.4';
+const VERSION='1.5';
 const $=(q,r=document)=>r.querySelector(q),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const standalone=matchMedia('(display-mode:standalone)').matches||navigator.standalone===true;
@@ -52,7 +52,7 @@ const Live={ws:null,ok:false,n:0,heard:0,want:false,
 };
 let answer=null;
 async function onLive(m){
-  Live.heard=Date.now();
+  Live.heard=Date.now();queueMicrotask(()=>tradeMessage(m));
   if(m.ok&&answer){answer(m.ok);answer=null}
   if(!D)return;
   if(m.ev){const old=structuredClone(D);const e={ev:m.ev,kind:m.kind,t:m.at};heard.push(e);if(heard.length>30)heard.shift();add(e);render(old,false);setTimeout(()=>load(),6000);return}
@@ -342,13 +342,14 @@ function show(T){
   <h1 style="margin-bottom:4px">${esc(T.s)}</h1><span class="tag ${T.d>0?'b':'s'}">${s?esc(s.name):T.d>0?'BUY':'SELL'}</span><span class="dim">${when(T.t0)}</span><div class="big" id="pn">&nbsp;</div>
   ${T.b?'<canvas class="cv" id="rc"></canvas>':'<p class="note" style="margin:10px 0">No candles for this one, so there is no replay.</p>'}${s?rules(s):''}
   ${s?'<p class="dim" style="margin-top:14px;font-size:13px">Tap a price to copy it.</p>':''}<div class="kv"${s?' data-copy style="margin-top:6px"':''}><div><small>Entry</small><b>${px(T.s,T.o)}</b></div><div><small>${s?'Stop':'Exit'}</small><b>${px(T.s,s?T.sl:T.c)}</b></div><div><small>${s?'Target':'Size'}</small><b>${s?px(T.s,T.tp):T.v+' lot'}</b></div><div><small>${open?'Status':'Closed'}</small><b>${open?'Open now':when(T.t1)}</b></div></div>
-  ${T.b?'<button class="btn" id="again">Play again</button>':''}${s?'<p class="note">Result is on chart prices, spread not included. Trading is risky.</p>':''}`);
+  ${open?'<button class="btn" id="enter">Enter this trade</button>':''}${T.b?`<button class="btn${open?' g':''}" id="again">Play again</button>`:''}${s?'<p class="note">Result is on chart prices, spread not included. Trading is risky.</p>':''}`);
   if(s)rings(sh);
+  if(open)$('#enter').onclick=()=>enterTrade({sym:s.sym,dir:s.dir,sl:s.stop,tp:s.target,from:s.id});
   const pn=$('#pn'),v=open?sigNow(s)??0:s?T.r:T.p,move=(T.c-T.o)*T.d,fmt=q=>s?rr(v<0?-Math.abs(q):q):money(q,1);
   const done=()=>{pn.className='big '+cls(v)+(v>0&&!open?' pop':'');count(pn,v,fmt,700)};
   const tick=c=>{const m=(c-T.o)*T.d;pn.className='big '+cls(m);pn.textContent=s?rr(m/Math.abs(T.o-T.sl)):money(move?m/move*T.p:0,1)};
   const play=()=>{pn._run=(pn._run||0)+1;pn.className='big dim';pn.textContent='Waiting\u2026';replay($('#rc'),T,270,tick,done)};
-  if(T.b){requestAnimationFrame(()=>chart($('#rc'),T,Math.max(0,T.i-14),270));setTimeout(()=>$('#rc')&&play(),calm?0:420);$('#again').onclick=play}else done();
+  if(T.b){requestAnimationFrame(()=>$('#rc')&&chart($('#rc'),T,Math.max(0,T.i-14),270));setTimeout(()=>$('#rc')&&play(),calm?0:420);$('#again').onclick=play}else done();
 }
 
 /* ---------- navigation ---------- */
@@ -414,6 +415,7 @@ function settings(){
   $('#cp').onclick=()=>copyCode($('#cp'));
 }
 $('#gear').onclick=settings;
+$('#newTrade').onclick=()=>enterTrade();
 const copyCode=b=>navigator.clipboard.writeText(code).then(()=>{b.textContent='Copied'}).catch(()=>{b.textContent=code});
 
 /* ---------- install guide and code screen ---------- */

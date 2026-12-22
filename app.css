@@ -135,6 +135,25 @@ nav{bottom:calc(14px + env(safe-area-inset-bottom)/2)}
 .ready li::before{content:"\2713";color:var(--win);font-weight:800;margin-right:8px}
 .ready li.w::before{content:"\25CB";color:var(--amber)}.ready li.w{color:var(--amber)}
 .ready .ring .v{transition:stroke-dashoffset 1s linear;stroke:var(--amber)}.ready .ring circle{stroke:#ffffff1c}.ready .ring b{font-size:16px}
+.chips{display:flex;gap:8px;overflow-x:auto;margin:0 -18px 11px;padding:0 18px;scrollbar-width:none}
+.chips button{flex:none;padding:10px 14px;border-radius:13px;background:var(--panel);font-weight:600;color:var(--dim);transition:background .25s}.chips button.on{background:var(--teal);color:#04211f}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:11px}.two button{padding:14px;border-radius:15px;text-align:center;font-weight:800;font-size:17px;background:var(--panel);color:var(--dim);transition:background .25s}
+.two .on.b{background:#12803b;color:#fff}.two .on.s{background:#c22f3b;color:#fff}
+#tc{width:100%;height:300px;display:block;touch-action:none;background:var(--panel);border-radius:18px}
+.risk{display:flex;align-items:center;justify-content:space-between;background:var(--panel);border-radius:18px;padding:12px 14px;margin-top:12px}
+.risk button{width:46px;height:46px;border-radius:14px;background:var(--panel2);text-align:center;font-size:24px;flex:none}.risk div{text-align:center}.risk b{font-size:25px;display:block;line-height:1.2}
+.lot{display:flex;justify-content:space-between;align-items:center;margin-top:12px;background:#0d2b2c;border-radius:18px;padding:13px 16px}.lot b{font-size:32px;font-weight:800;letter-spacing:-1px}.lot p{color:#a9c6c8;font-size:13px}
+.warn{background:#3a2c0e;color:#ffd98a;border-radius:15px;padding:12px 14px;margin-top:12px;font-size:14px}.warn[hidden]{display:none}
+.num{font-size:46px;font-weight:800;letter-spacing:2px;text-align:center;color:var(--amber);margin:24px 0 18px}
+.steps{padding-left:24px;display:grid;gap:13px;font-size:16px}.steps li::marker{color:var(--teal);font-weight:800}
+.slide{position:relative;height:66px;border-radius:20px;background:#12402a;margin-top:14px;overflow:hidden;transition:opacity .25s}.slide.s{background:#4a1b20}.slide.off{opacity:.55;pointer-events:none}
+.slide span{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font-weight:800;font-size:15.5px;padding:0 12px 0 70px;pointer-events:none}
+.slide input{appearance:none;-webkit-appearance:none;position:absolute;inset:0;width:100%;height:100%;margin:0;background:none;touch-action:pan-y}
+.slide input::-webkit-slider-thumb{-webkit-appearance:none;width:60px;height:58px;border-radius:17px;background:#35e0a1 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2304211f' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 6l6 6-6 6M13 6l6 6-6 6'/%3E%3C/svg%3E") center/26px no-repeat;border:0;margin-left:4px}.slide.s input::-webkit-slider-thumb{background-color:#ff7b86}
+#res{position:absolute;inset:0;background:#081014f8;display:grid;align-content:center;justify-items:center;text-align:center;gap:10px;padding:30px;opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s;z-index:35}#res.on{opacity:1;visibility:visible;transition:opacity .3s}
+#res svg{width:112px;height:112px;fill:none;stroke:var(--amber);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}#res.ok svg{stroke:var(--win)}#res.no svg{stroke:var(--loss)}
+#res circle{stroke-dasharray:302;stroke-dashoffset:302;transition:stroke-dashoffset .6s}#res.on circle{stroke-dashoffset:0}#res.wait svg{animation:spin 1s linear infinite}#res.wait circle{stroke-dashoffset:210}#res.wait path{display:none}
+#res path{stroke-dasharray:90;stroke-dashoffset:90;transition:stroke-dashoffset .4s .45s}#res.on path{stroke-dashoffset:0}#res .btn{max-width:300px}
 .pos{display:block;width:100%;background:var(--panel);border-radius:16px;padding:12px 14px 14px;margin-bottom:8px}
 .pos .sh{align-items:center;gap:12px;justify-content:flex-start}
 .pos .sh b{font-size:15px;font-weight:700}
