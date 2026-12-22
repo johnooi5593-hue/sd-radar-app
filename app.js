@@ -1,6 +1,6 @@
 /* SD Radar phone app. Data is encrypted: it opens only with the private code saved on this phone. */
 'use strict';
-const VERSION='1.3';
+const VERSION='1.4';
 const $=(q,r=document)=>r.querySelector(q),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const standalone=matchMedia('(display-mode:standalone)').matches||navigator.standalone===true;
@@ -166,6 +166,8 @@ async function pushed(){       // events that came with a notification, in case 
 }
 function add(e){
   if(!e.ev)return;
+  if(e.kind==='ready'){D.ready=[...(D.ready||[]).filter(r=>r.id!==e.ev.id),e.ev];return}
+  if(e.kind==='signal')D.ready=(D.ready||[]).filter(r=>r.sym!==e.ev.sym||r.tf!==e.ev.tf||r.dir!==e.ev.dir);
   if(e.kind==='touch'||e.kind==='break'){addAlert(e.ev);return}
   if(e.kind==='trade'){const L=e.ev.src==='ct'?D.ct?.trades:D.trades;if(L&&!L.some(t=>t.k===e.ev.k))L.unshift(e.ev)}
   if(e.kind==='signal'&&!D.sigs.some(s=>s.id===e.ev.id))D.sigs.unshift(e.ev);
@@ -270,8 +272,20 @@ function render(old,first){
     else if(t)toast(`${arrow(t.d)}<span class="m"><b>${esc(t.s)} closed ${money(t.p,1)}</b><br><small>Tap to watch the replay.</small></span>`,()=>openKey('t:'+t.k));
     else if(n&&old.alerts)toast(`<span class="dir b">\u26A1</span><span class="m"><b>${esc(n.sym)} \u00B7 ${esc(n.tf)}</b><br><small>${esc(n.text)}</small></span>`,()=>openKey('alerts'));
   }
-  noteCard();
+  noteCard();readyCards();
 }
+// "get ready" cards with a countdown to the candle close
+let readyKey='';
+function readyCards(){
+  const now=Date.now()/1000,L=(D?.ready||[]).filter(r=>r.end>now),key=L.map(r=>r.id).join();
+  if(key!==readyKey){readyKey=key;
+    $('#readyBox').innerHTML=L.map(r=>`<div class="ready ${r.dir>0?'b':'s'}" data-r="${esc(r.id)}"><div class="ring"><svg viewBox="0 0 78 78"><circle cx="39" cy="39" r="32"/><circle class="v" cx="39" cy="39" r="32"/></svg><b></b></div><div><strong>Get ready to ${r.dir>0?'BUY':'SELL'}</strong><p>${esc(r.sym)} \u00B7 ${esc(r.tf)} \u00B7 ${esc(r.name)} ${px(r.sym,r.lo)} \u2013 ${px(r.sym,r.hi)}</p><ul><li>Price is at the level</li><li>Bigger trend agrees</li><li class="w">Wait for the reversal candle to close</li></ul><p>If it comes, the stop goes near ${px(r.sym,r.stop)}</p></div></div>`).join('')}
+  for(const r of L){
+    const el=$(`[data-r="${CSS.escape(r.id)}"]`);let c=r.close;while(c<now)c+=r.ps;const s=Math.max(0,Math.round(c-now));
+    $('.ring b',el).textContent=s>=3600?Math.floor(s/3600)+'h '+two(Math.floor(s%3600/60)):Math.floor(s/60)+':'+two(s%60);$('.v',el).style.strokeDashoffset=201*(1-s/r.ps);
+  }
+}
+setInterval(()=>{if(D&&!document.hidden)readyCards()},1000);
 function curve(){
   const c=[0,...W.curve],hi=Math.max(...c),lo=Math.min(...c),Y=v=>8+(hi-v)/((hi-lo)||1)*104,n=Math.max(1,c.length-1);
   const d='M'+c.map((v,i)=>(i/n*340).toFixed(1)+' '+Y(v).toFixed(1)).join('L');
@@ -327,7 +341,7 @@ function show(T){
   const sh=sheet(`<div class="top"><button class="x" aria-label="Close">\u2715</button><span class="dim">${s?esc(s.src)+' signal':T.src==='ct'?'cTrader trade':'Trade'}${T.b?' \u00B7 '+esc(T.tf):''}</span><span style="width:44px"></span></div>
   <h1 style="margin-bottom:4px">${esc(T.s)}</h1><span class="tag ${T.d>0?'b':'s'}">${s?esc(s.name):T.d>0?'BUY':'SELL'}</span><span class="dim">${when(T.t0)}</span><div class="big" id="pn">&nbsp;</div>
   ${T.b?'<canvas class="cv" id="rc"></canvas>':'<p class="note" style="margin:10px 0">No candles for this one, so there is no replay.</p>'}${s?rules(s):''}
-  <div class="kv"><div><small>Entry</small><b>${px(T.s,T.o)}</b></div><div><small>${s?'Stop':'Exit'}</small><b>${px(T.s,s?T.sl:T.c)}</b></div><div><small>${s?'Target':'Size'}</small><b>${s?px(T.s,T.tp):T.v+' lot'}</b></div><div><small>${open?'Status':'Closed'}</small><b>${open?'Open now':when(T.t1)}</b></div></div>
+  ${s?'<p class="dim" style="margin-top:14px;font-size:13px">Tap a price to copy it.</p>':''}<div class="kv"${s?' data-copy style="margin-top:6px"':''}><div><small>Entry</small><b>${px(T.s,T.o)}</b></div><div><small>${s?'Stop':'Exit'}</small><b>${px(T.s,s?T.sl:T.c)}</b></div><div><small>${s?'Target':'Size'}</small><b>${s?px(T.s,T.tp):T.v+' lot'}</b></div><div><small>${open?'Status':'Closed'}</small><b>${open?'Open now':when(T.t1)}</b></div></div>
   ${T.b?'<button class="btn" id="again">Play again</button>':''}${s?'<p class="note">Result is on chart prices, spread not included. Trading is risky.</p>':''}`);
   if(s)rings(sh);
   const pn=$('#pn'),v=open?sigNow(s)??0:s?T.r:T.p,move=(T.c-T.o)*T.d,fmt=q=>s?rr(v<0?-Math.abs(q):q):money(q,1);
@@ -350,6 +364,7 @@ function kinds(i){[...$('#kinds').querySelectorAll('button')].forEach((b,j)=>b.c
 [...$('#kinds').querySelectorAll('button')].forEach((b,i)=>b.onclick=()=>kinds(i));
 [...$('#seg').querySelectorAll('button')].forEach((b,i,A)=>b.onclick=()=>{F=i;A.forEach(q=>q.classList.toggle('on',q===b));$('#seg i').style.transform=`translateX(${i*100}%)`;D&&tradeList()});
 document.addEventListener('click',e=>{const a=e.target.closest('[data-t]'),b=e.target.closest('[data-s]');if(a)openKey('t:'+a.dataset.t);else if(b)openKey('s:'+b.dataset.s)});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-copy]>div:nth-child(-n+3)');if(!b)return;const v=$('b',b).textContent;navigator.clipboard.writeText(v).then(()=>toast(`<span class="m"><b>Copied ${esc(v)}</b></span>`,null,1500)).catch(()=>{})});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
 $('#radarBox').onclick=e=>{
   const q=$('#radar').getBoundingClientRect(),x=e.clientX-q.left,y=e.clientY-q.top,m=hits.map(h=>[Math.hypot(h[0]-x,h[1]-y),h[2]]).sort((a,b)=>a[0]-b[0])[0];
@@ -357,7 +372,7 @@ $('#radarBox').onclick=e=>{
 };
 
 /* ---------- notifications ---------- */
-const PREF={signal:'New signals',result:'Signal results (win or loss)',trade:'My trades: opened and closed',break:'Channel, flag and zone breaks',touch:'Price touches SNR or a zone (many)'};
+const PREF={ready:'Get ready: price is at a level, trend agrees',signal:'New BUY and SELL signals',result:'Signal results (win or loss)',trade:'My trades: opened and closed',break:'Channel, flag and zone breaks',touch:'Price touches SNR or a zone (many)'};
 const canPush=()=>'serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window;
 const sid=async u=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(u)))].map(b=>b.toString(16).padStart(2,'0')).join('').slice(0,12);
 const bin=s=>from64(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4));

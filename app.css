@@ -128,6 +128,13 @@ nav{bottom:calc(14px + env(safe-area-inset-bottom)/2)}
 .seg[hidden]{display:none}
 .seg.src{grid-template-columns:repeat(var(--c,3),1fr);margin:10px 0 14px}
 .seg.src i{width:calc((100% - 8px)/var(--c,3))}
+.ready{display:flex;gap:14px;align-items:center;border-radius:18px;padding:15px;margin:0 0 12px;animation:up .5s var(--ease)}
+.ready.b{background:#0c2f24}.ready.s{background:#38181d}
+.ready strong{font-size:18px}.ready p{font-size:13px;color:#b9cbd0;margin-top:2px}
+.ready ul{list-style:none;padding:0;margin:7px 0;font-size:13.5px;display:grid;gap:2px}
+.ready li::before{content:"\2713";color:var(--win);font-weight:800;margin-right:8px}
+.ready li.w::before{content:"\25CB";color:var(--amber)}.ready li.w{color:var(--amber)}
+.ready .ring .v{transition:stroke-dashoffset 1s linear;stroke:var(--amber)}.ready .ring circle{stroke:#ffffff1c}.ready .ring b{font-size:16px}
 .pos{display:block;width:100%;background:var(--panel);border-radius:16px;padding:12px 14px 14px;margin-bottom:8px}
 .pos .sh{align-items:center;gap:12px;justify-content:flex-start}
 .pos .sh b{font-size:15px;font-weight:700}

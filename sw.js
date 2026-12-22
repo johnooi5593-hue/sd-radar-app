@@ -21,7 +21,7 @@ self.addEventListener('push',e=>e.waitUntil((async()=>{
   }catch{}
   for(const w of await clients.matchAll({type:'window',includeUncontrolled:true}))w.postMessage({event:1});
   self.navigator.setAppBadge?.(1)?.catch?.(()=>{});
-  await self.registration.showNotification(m.title,{body:m.body,icon:'icon-192.png',badge:'icon-192.png',tag:(m.key||m.kind||'sd')+(m.kind==='result'?'-r':''),renotify:true,data:{key:m.key}});
+  await self.registration.showNotification(m.title,{body:m.body,icon:'icon-192.png',badge:'icon-192.png',tag:/^[st]:/.test(m.key||'')?m.key+(m.kind==='result'?'-r':''):(m.kind||'sd')+(m.t||''),renotify:true,data:{key:m.key}});
 })()));
 self.addEventListener('notificationclick',e=>{
   e.notification.close();const k=e.notification.data?.key||'';
