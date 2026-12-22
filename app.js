@@ -1,6 +1,6 @@
 /* SD Radar phone app. Data is encrypted: it opens only with the private code saved on this phone. */
 'use strict';
-const VERSION='1.1';
+const VERSION='1.2';
 const $=(q,r=document)=>r.querySelector(q),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const standalone=matchMedia('(display-mode:standalone)').matches||navigator.standalone===true;
@@ -242,7 +242,8 @@ function render(old,first){
   const live=D.sigs.filter(s=>s.r==null);openBox();
   if(fresh||before?.trades[0]?.k!==W.trades[0]?.k||before?.trades.length!==W.trades.length){
     curve();$('#last').innerHTML=W.trades.slice(0,4).map(row).join('')||'<p class="dim">No closed trades yet.</p>';
-    blips=W.symbols.map((s,i)=>({...s,a:i/W.symbols.length*6.2832+.35,r:i%2?.68:.9}));if(calm)requestAnimationFrame(radar);
+    const open=new Set(W.pos.map(p=>p.s)),big=[...W.symbols].sort((a,b)=>open.has(b.name)-open.has(a.name)||Math.abs(b.pnl)-Math.abs(a.pnl)).slice(0,10).sort((a,b)=>b.pnl-a.pnl);   // the 10 biggest markets
+    blips=big.map((s,i)=>({...s,a:i/big.length*6.2832+.35,r:i%2?.68:.9}));if(calm)requestAnimationFrame(radar);
     shownTrades='';
     $('#ss').innerHTML=`<div><b class="win">${money(S.wins?S.gross_win/S.wins:0,1)}</b><small>Average win</small></div><div><b class="loss">${money(S.losses?S.gross_loss/S.losses:0)}</b><small>Average loss</small></div><div><b>${S.wins} / ${S.losses}</b><small>Wins / losses</small></div>`;
     $('#cal').innerHTML=W.days.slice(-30).map((d,i)=>{const k=.14+Math.min(1,Math.abs(d.pnl)/40)*.34;return`<div class="in" style="--n:${i};background:rgba(${d.pnl>=0?'53,224,161':'255,92,108'},${k})">${dayName(d.day)}<b>${d.pnl>=0?'+':'\u2212'}$${Math.abs(d.pnl).toFixed(0)}</b></div>`}).join('');
