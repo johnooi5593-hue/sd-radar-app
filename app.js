@@ -1,6 +1,6 @@
 /* SD Radar phone app. Data is encrypted: it opens only with the private code saved on this phone. */
 'use strict';
-const VERSION='1.2';
+const VERSION='1.3';
 const $=(q,r=document)=>r.querySelector(q),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const standalone=matchMedia('(display-mode:standalone)').matches||navigator.standalone===true;
@@ -166,11 +166,13 @@ async function pushed(){       // events that came with a notification, in case 
 }
 function add(e){
   if(!e.ev)return;
+  if(e.kind==='touch'||e.kind==='break'){addAlert(e.ev);return}
   if(e.kind==='trade'){const L=e.ev.src==='ct'?D.ct?.trades:D.trades;if(L&&!L.some(t=>t.k===e.ev.k))L.unshift(e.ev)}
   if(e.kind==='signal'&&!D.sigs.some(s=>s.id===e.ev.id))D.sigs.unshift(e.ev);
   if(e.kind==='result'){const i=D.sigs.findIndex(s=>s.id===e.ev.id);if(i<0)D.sigs.unshift(e.ev);else if(D.sigs[i].r==null)D.sigs[i]=e.ev}
 }
 const heard=[];       // events from the live channel: kept until the upload has them too
+function addAlert(a){D.alerts=D.alerts||[];if(!D.alerts.some(x=>x.id===a.id))D.alerts.unshift(a)}
 async function merge(){for(const e of[...await pushed(),...heard])if(e.t>D.at-60)add(e)}
 async function load(first){
   lastLoad=Date.now();
@@ -218,11 +220,12 @@ function meter(o,sl,tp,c,d){       // where the price is now between stop and ta
 }
 const posRow=p=>`<div class="pos" data-p="${esc(p.k)}"><div class="sh">${arrow(p.d)}<span class="m"><b>${esc(p.s)}</b><small>${p.d>0?'Buy':'Sell'} ${p.v} at ${px(p.s,p.o)}${from(p)}</small></span><span class="p ${cls(p.p)}">${money(p.p,1)}<small>${posR(p)!=null?rr(posR(p)):''}</small></span></div>${meter(p.o,p.sl0||p.sl,p.tp,p.c,p.d)}</div>`;
 const bits=m=>[0,1,2,3,4,5].filter(i=>m>>i&1).length,pct=s=>Math.round(bits(s.mask)/6*100);
-const RULES=s=>[`Fresh ${s.zone.toLowerCase()} zone`,'Rejection candle closed',`Bigger trend is ${s.dir>0?'up':'down'}`,'Strong trend (ADX)',`SL ${s.dir>0?'below':'above'} the zone`,'RR 1:2'];
+const snr=s=>/Support|Resistance|KEY|MAJOR|MINOR/i.test(s.zone);
+const RULES=s=>[snr(s)?`Fresh ${s.zone.toLowerCase()} (first visit)`:`Fresh ${s.zone.toLowerCase()} zone`,'Rejection candle closed',`Bigger trend is ${s.dir>0?'up':'down'}`,'Strong trend (ADX)',`SL ${s.dir>0?'below':'above'} the ${snr(s)?'level':'zone'}`,'RR 1:2'];
 const rules=s=>s.mask<0?`<p class="dim" style="margin-top:8px">Royce setup: ${esc(s.zone)}</p>`:`<div class="rules"><div class="ring"><svg viewBox="0 0 78 78"><circle cx="39" cy="39" r="32"/><circle class="v" data-p="${pct(s)}" cx="39" cy="39" r="32"/></svg><b>${pct(s)}%</b></div><ul>${RULES(s).map((q,i)=>`<li class="${s.mask>>i&1?'':'no'}">${esc(q)}</li>`).join('')}</ul></div>`;
 const sigNow=s=>{const q=D.q?.[s.sym];return q==null?null:(q-s.entry)*s.dir/Math.abs(s.entry-s.stop)};
 const sigRes=s=>s.r!=null?`<div class="res ${cls(s.r)}">${rr(s.r)}</div>`:`<div class="res open">${sigNow(s)==null?'OPEN':rr(sigNow(s))}<small>open now</small></div>`;
-const sigCard=(s,i)=>`<button class="sig in" style="--n:${Math.min(i,6)*2}" data-s="${esc(s.id)}"><div class="sh2"><div><b>${esc(s.sym)}</b><div style="margin-top:6px"><span class="tag ${s.dir>0?'b':'s'}">${esc(s.name)}</span><span class="dim">${esc(s.tf)} \u00B7 ${when(s.t0)}</span></div></div>${sigRes(s)}</div><canvas class="cv" data-c="${esc(s.id)}"></canvas>${s.r==null&&D.q?.[s.sym]!=null?meter(s.entry,s.stop,s.target,D.q[s.sym],s.dir):''}${rules(s)}${s.old?'<p class="dim" style="margin-top:10px">Example from before the app started</p>':''}</button>`;
+const sigCard=(s,i)=>`<button class="sig in" style="--n:${Math.min(i,6)*2}" data-s="${esc(s.id)}"><div class="sh2"><div><b>${esc(s.sym)}</b><div style="margin-top:6px"><span class="tag ${s.dir>0?'b':'s'}">${esc(s.name)}</span><span class="dim">${esc(s.tf)} \u00B7 ${when(s.t0)}</span></div><div class="dim" style="margin-top:5px;font-size:13px">${s.mask<0?'Royce':snr(s)?'SNR: '+esc(s.zone):esc(s.zone)+' zone'}</div></div>${sigRes(s)}</div><canvas class="cv" data-c="${esc(s.id)}"></canvas>${s.r==null&&D.q?.[s.sym]!=null?meter(s.entry,s.stop,s.target,D.q[s.sym],s.dir):''}${rules(s)}${s.old?'<p class="dim" style="margin-top:10px">Example from before the app started</p>':''}</button>`;
 const rings=el=>el.querySelectorAll('.ring .v').forEach(c=>{c.style.transition='none';c.style.strokeDashoffset=201;c.getBoundingClientRect();c.style.transition='';c.style.strokeDashoffset=201*(1-c.dataset.p/100)});
 const sigT=(s,w)=>({s:s.sym,d:s.dir,o:s.entry,sl:s.stop,tp:s.target,zlo:s.zlo,zhi:s.zhi,t0:s.t0,t1:s.t1,r:s.r,c:s.r==null?null:s.r<0?(s.r===-1?s.stop:s.entry+s.r*Math.abs(s.entry-s.stop)*s.dir):s.entry+s.r*Math.abs(s.entry-s.stop)*s.dir,...(w||{}),sig:s});
 async function drawSignals(anim){
@@ -250,6 +253,8 @@ function render(old,first){
     $('#mk').innerHTML=barList(W.symbols);$('#se').innerHTML=barList(W.sessions);
   }
   tradeList();
+  $('#alerts').innerHTML=(D.alerts||[]).map((a,i)=>`<div class="row in" style="--n:${Math.min(i,10)}"><span class="dir ${/SUPPORT|DEMAND|break UP|above/.test(a.text)?'b':'s'}">${a.type==='touch'?'\u25CE':'\u26A1'}</span><span class="m"><b>${esc(a.sym)} \u00B7 ${esc(a.tf)}</b><small style="display:block;color:var(--tx)">${a.type==='touch'?'At ':''}${esc(a.text)}</small><small>${when(a.t0)} \u00B7 price ${px(a.sym,a.price)}</small></span></div>`).join('')||'<p class="note">Nothing yet. Support and resistance touches and breaks appear here at once.</p>';
+  if(D.alerts?.length)$('#alerts').insertAdjacentHTML('beforeend','<p class="note">These only say where price is. They are not entry signals.</p>');
   const key=JSON.stringify([D.sigs,D.ver?.bsig]);
   if(key!==shownSigs){
     shownSigs=key;
@@ -260,8 +265,10 @@ function render(old,first){
   }
   if(old){       // something new came in while the app is open
     const a=D.sigs.find(s=>!s.old&&!old.sigs.some(o=>o.id===s.id)),had=new Set(allTrades(old).map(o=>o.k)),t=!!old.ct===!!D.ct&&allTrades(D).find(t=>!had.has(t.k));
+    const n=(D.alerts||[]).find(x=>x.type==='break'&&!(old.alerts||[]).some(o=>o.id===x.id));
     if(a)toast(`${arrow(a.dir)}<span class="m"><b>${esc(a.name)} ${esc(a.sym)} \u00B7 ${esc(a.tf)}</b><br><small>New signal. Tap to open.</small></span>`,()=>openKey('s:'+a.id));
     else if(t)toast(`${arrow(t.d)}<span class="m"><b>${esc(t.s)} closed ${money(t.p,1)}</b><br><small>Tap to watch the replay.</small></span>`,()=>openKey('t:'+t.k));
+    else if(n&&old.alerts)toast(`<span class="dir b">\u26A1</span><span class="m"><b>${esc(n.sym)} \u00B7 ${esc(n.tf)}</b><br><small>${esc(n.text)}</small></span>`,()=>openKey('alerts'));
   }
   noteCard();
 }
@@ -310,6 +317,7 @@ function closeSheet(){cancelAnimationFrame(raf);$('#sheet').classList.remove('on
 async function openKey(k){
   if(!D||!k)return;
   if(k==='home'){closeSheet();go('home');return}
+  if(k==='alerts'){closeSheet();go('signals');kinds(1);return}
   const id=k.slice(2);
   if(k[0]==='s'){const s=D.sigs.find(s=>s.id===id);if(s){let w;try{w=(await barsFile('bsig'))[id]}catch{}show(sigT(s,w))}}
   else{const t=allTrades(D).find(t=>t.k===id);if(t){let w;try{if(t.m)w=(await barsFile('b'+t.m.replace('-','')))[id]}catch{}show({...t,...(w||{}),d:t.d,c:t.c})}}
@@ -338,6 +346,8 @@ function go(id){
   $('#'+id).scrollTop=0;if(id==='signals'&&D)drawSignals(true);
 }
 $('#nav').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.g)};
+function kinds(i){[...$('#kinds').querySelectorAll('button')].forEach((b,j)=>b.classList.toggle('on',i===j));$('#kinds i').style.transform=`translateX(${i*100}%)`;$('#alerts').hidden=!i;$('#entries').hidden=!!i;if(!i&&D)drawSignals(true)}
+[...$('#kinds').querySelectorAll('button')].forEach((b,i)=>b.onclick=()=>kinds(i));
 [...$('#seg').querySelectorAll('button')].forEach((b,i,A)=>b.onclick=()=>{F=i;A.forEach(q=>q.classList.toggle('on',q===b));$('#seg i').style.transform=`translateX(${i*100}%)`;D&&tradeList()});
 document.addEventListener('click',e=>{const a=e.target.closest('[data-t]'),b=e.target.closest('[data-s]');if(a)openKey('t:'+a.dataset.t);else if(b)openKey('s:'+b.dataset.s)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
@@ -347,7 +357,7 @@ $('#radarBox').onclick=e=>{
 };
 
 /* ---------- notifications ---------- */
-const PREF={signal:'New signals',result:'Signal results (win or loss)',trade:'My trades: opened and closed'};
+const PREF={signal:'New signals',result:'Signal results (win or loss)',trade:'My trades: opened and closed',break:'Channel, flag and zone breaks',touch:'Price touches SNR or a zone (many)'};
 const canPush=()=>'serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window;
 const sid=async u=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(u)))].map(b=>b.toString(16).padStart(2,'0')).join('').slice(0,12);
 const bin=s=>from64(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4));
@@ -377,7 +387,7 @@ function noteCard(){
 function settings(){
   const p=store.get('prefs',{}),on=canPush()&&Notification.permission==='granted'&&store.get('sid');
   sheet(`<div class="top"><button class="x" aria-label="Close">\u2715</button><span class="dim">Settings</span><span style="width:44px"></span></div><h1>Notifications</h1>
-  ${on?`<div class="panel">${Object.entries(PREF).map(([k,t])=>`<label class="sw"><span>${t}</span><input type="checkbox" data-k="${k}" ${p[k]===false?'':'checked'}><i></i></label>`).join('')}</div><button class="btn g" id="try">Send me a test notification</button>`
+  ${on?`<div class="panel">${Object.entries(PREF).map(([k,t])=>`<label class="sw"><span>${t}</span><input type="checkbox" data-k="${k}" ${(p[k]??k!=='touch')?'checked':''}><i></i></label>`).join('')}</div><button class="btn g" id="try">Send me a test notification</button>`
   :iOS&&!standalone?'<p class="dim">First add this app to your Home Screen. Notifications work only in the installed app.</p><button class="btn" id="how">Show me how</button>'
   :canPush()?'<button class="btn" id="on2">Turn on notifications</button>':'<p class="dim">This browser cannot receive notifications.</p>'}
   <h2>Private code</h2><p class="dim">This code opens your data. Do not share it.</p><button class="btn g" id="cp">Copy my code</button>
