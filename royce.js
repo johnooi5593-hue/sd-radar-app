@@ -22,7 +22,7 @@ const ryHead=(z,d,big,small,c)=>`<div class="hd">${ryGlyph(z,d)}<div><div class=
 const ryMeta=(s,tag,t)=>`<div class="meta"><span class="tag ${s.dir>0?'b':'s'}">${tag}</span>${esc(s.sym)} \u00B7 ${esc(s.tf)} \u00B7 ${t}</div>`;
 function ryCard(s,i){
   const done=s.r!=null,big=done?(s.r>=0?'+':'\u2212')+ryPts(s,s.r)+' pts':ryPts(s)+' pts',how=!done?'stop and target':s.r===1?'target hit':s.r===-1?'stop hit':'closed by time';
-  return`<div class="ry in" style="--n:${Math.min(i,6)*2}"><button class="ryb" data-s="${esc(s.id)}">${ryHead(s.zone,s.dir,big,how,done?cls(s.r):'')}${ryMeta(s,esc(s.name),when(s.t0))}<canvas class="cv" data-c="${esc(s.id)}"></canvas>${!done&&D.q?.[s.sym]!=null?meter(s.entry,s.stop,s.target,D.q[s.sym],s.dir):''}${rySteps(s.zone,s.dir)}</button>${done?'':`<button class="btn" data-enter="${esc(s.id)}">Enter this trade</button>`}</div>`;
+  return`<div class="ry in" style="--n:${Math.min(i,6)*2}"><button class="ryb" data-s="${esc(s.id)}">${ryHead(s.zone,s.dir,big,how,done?cls(s.r):'')}${ryMeta(s,esc(s.name),when(s.t0))}<canvas class="cv" data-c="${esc(s.id)}"></canvas>${!done&&D.q?.[s.sym]!=null?meter(s.entry,s.stop,s.target,D.q[s.sym],s.dir):''}${rySteps(s.zone,s.dir)}</button>${done?'':`<button class="btn" data-enter="${esc(s.id)}">Check this trade</button>`}</div>`;
 }
 const ryWait=r=>`<div class="ry in" style="--n:0" data-sop="${esc(r.id)}">${ryHead(r.name,r.dir,px(r.sym,r.entry),'waiting for this price','')}${ryMeta(r,r.dir>0?'BUY soon?':'SELL soon?','until '+when(r.end).split(' ').pop())}<canvas class="cv" data-w="${esc(r.id)}"></canvas>${rySteps(r.name,r.dir,true)}<p class="left">No trade yet. SL ${px(r.sym,r.stop)} \u00B7 TP ${px(r.sym,r.target)}</p></div>`;
 /* on Home: a short card with a countdown */

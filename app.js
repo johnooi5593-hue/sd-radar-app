@@ -1,6 +1,6 @@
 /* SD Radar phone app. Data is encrypted: it opens only with the private code saved on this phone. */
 'use strict';
-const VERSION='1.9';
+const VERSION='2.0';
 const $=(q,r=document)=>r.querySelector(q),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const standalone=matchMedia('(display-mode:standalone)').matches||navigator.standalone===true;
@@ -202,7 +202,7 @@ function status(){
 const shownBal=()=>W.pos.length?W.acc.equity:W.acc.balance;
 // new prices: move the numbers and markers without drawing the lists again
 function liveNumbers(before){
-  status();alertPrices();liveSheet();$('#balName').textContent=W.pos.length?'Equity':'Balance';
+  status();alertPrices();liveSheet();nextPage();$('#balName').textContent=W.pos.length?'Equity':'Balance';
   if(before!==shownBal())count($('#bal'),shownBal(),v=>money(v),600,before);
   const key=openKeyList();if(key!==shownOpen){openBox();return}
   const set=(el,o,sl,tp,c,d)=>{const m=$('.meter b',el);if(m&&sl&&tp){m.style.left=Math.max(0,Math.min(100,(c-sl)/(tp-sl)*100))+'%';m.className=(c-o)*d>=0?'g':'r'}};
@@ -276,7 +276,7 @@ function render(old,first){
     else if(t)toast(`${arrow(t.d)}<span class="m"><b>${esc(t.s)} closed ${money(t.p,1)}</b><br><small>Tap to watch the replay.</small></span>`,()=>openKey('t:'+t.k));
     else if(n&&old.alerts)toast(`<span class="dir b">\u26A1</span><span class="m"><b>${esc(n.sym)} \u00B7 ${esc(n.tf)}</b><br><small>${esc(n.text)}</small></span>`,()=>openKey('a:'+n.id));
   }
-  noteCard();readyCards();liveSheet();
+  noteCard();readyCards();liveSheet();coachDraw();
 }
 // "get ready" cards with a countdown to the candle close
 let readyKey='';
@@ -340,6 +340,7 @@ async function openKey(k){
   if(k==='home'){closeSheet();go('home');return}
   if(k==='ry'){closeSheet();go('signals');kinds(0);return}
   if(k==='alerts'){closeSheet();go('signals');kinds(1);return}
+  if(k==='next'){closeSheet();go('signals');kinds(2);return}
   const id=k.slice(2);
   if(k[0]==='a'){openAlert(id);return}
   if(k[0]==='s'){const s=D.sigs.find(s=>s.id===id);if(s){let w;try{w=(await barsFile('bsig'))[id]}catch{}show(sigT(s,w))}}
@@ -351,7 +352,7 @@ function show(T){
   ${s&&isRy(s)?`<div class="ryh" style="margin:14px 0">${ryHead(s.zone,s.dir)}</div>`:''}<h1 style="margin-bottom:4px">${esc(T.s)}</h1><span class="tag ${T.d>0?'b':'s'}">${s?esc(s.name):T.d>0?'BUY':'SELL'}</span><span class="dim">${when(T.t0)}</span><div class="big" id="pn">&nbsp;</div>
   ${T.b?'<canvas class="cv" id="rc"></canvas>':`<p class="note" style="margin:10px 0">${wait?'The candles are on the way from your PC. They appear here by themselves.':'MT5 and cTrader have no candles for this market at that time.'}</p>`}${s?rules(s):''}
   ${s?'<p class="dim" style="margin-top:14px;font-size:13px">Tap a price to copy it.</p>':''}<div class="kv"${s?' data-copy style="margin-top:6px"':''}><div><small>Entry</small><b>${px(T.s,T.o)}</b></div><div><small>${s?'Stop':'Exit'}</small><b>${px(T.s,s?T.sl:T.c)}</b></div><div><small>${s?'Target':'Size'}</small><b>${s?px(T.s,T.tp):T.v+' lot'}</b></div><div><small>${open?'Status':'Closed'}</small><b>${open?'Open now':when(T.t1)}</b></div></div>
-  ${s?sopSig(s):''}${open?'<button class="btn" id="enter">Enter this trade</button>':''}${T.b?`<button class="btn${open?' g':''}" id="again">Play again</button>`:''}${T.m&&T.src==='ct'?'<p class="note">Candles from MT5. Your cTrader prices can be a little different.</p>':''}${s?'<p class="note">Result is on chart prices, spread not included. Trading is risky.</p>':''}`);
+  ${s?sopSig(s):''}${open?'<button class="btn" id="enter">Check this trade</button>':''}${T.b?`<button class="btn${open?' g':''}" id="again">Play again</button>`:''}${T.m&&T.src==='ct'?'<p class="note">Candles from MT5. Your cTrader prices can be a little different.</p>':''}${s?'<p class="note">Result is on chart prices, spread not included. Trading is risky.</p>':''}`);
   shown={k:s?'s:'+s.id:'t:'+T.k,open,b:!!T.b,m:T.m0,at:Date.now(),done:false};const me=shown;
   if(s)rings(sh);
   if(open)$('#enter').onclick=()=>enterTrade({sym:s.sym,dir:s.dir,sl:s.stop,tp:s.target,from:s.id});
@@ -368,10 +369,10 @@ function go(id){
   const n=O.indexOf(id);
   O.forEach((o,i)=>{const e=$('#'+o);e.classList.toggle('on',o===id);e.classList.toggle('left',i<n)});
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.g===id));
-  $('#'+id).scrollTop=0;if(id==='signals'&&D)drawSignals(true);
+  $('#'+id).scrollTop=0;if(id==='signals'&&D){drawSignals(true);nextPage()}
 }
 $('#nav').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.g)};
-function kinds(i){[...$('#kinds').querySelectorAll('button')].forEach((b,j)=>b.classList.toggle('on',i===j));$('#kinds i').style.transform=`translateX(${i*100}%)`;$('#alerts').hidden=!i;$('#entries').hidden=!!i;if(D)i?drawAlerts():drawSignals(true)}
+function kinds(i){[...$('#kinds').querySelectorAll('button')].forEach((b,j)=>b.classList.toggle('on',i===j));$('#kinds i').style.transform=`translateX(${i*100}%)`;$('#alerts').hidden=i!==1;$('#entries').hidden=i!==0;$('#next').hidden=i!==2;if(D)i===2?nextPage():i?drawAlerts():drawSignals(true)}
 [...$('#kinds').querySelectorAll('button')].forEach((b,i)=>b.onclick=()=>kinds(i));
 [...$('#seg').querySelectorAll('button')].forEach((b,i,A)=>b.onclick=()=>{F=i;A.forEach(q=>q.classList.toggle('on',q===b));$('#seg i').style.transform=`translateX(${i*100}%)`;D&&tradeList()});
 document.addEventListener('click',e=>{const a=e.target.closest('[data-t]'),b=e.target.closest('[data-s]');if(a)openKey('t:'+a.dataset.t);else if(b)openKey('s:'+b.dataset.s)});
@@ -460,7 +461,7 @@ async function newer(){
   let last={};try{last=JSON.parse(sessionStorage.getItem('upd'))||{}}catch{}
   if(last.v===next&&Date.now()-last.t<300000){next='';return}
   const p=O.find(o=>$('#'+o).classList.contains('on'));
-  sessionStorage.setItem('upd',JSON.stringify({v:next,t:Date.now(),p,y:$('#'+p).scrollTop,k:$('#entries').hidden?1:0}));
+  sessionStorage.setItem('upd',JSON.stringify({v:next,t:Date.now(),p,y:$('#'+p).scrollTop,k:$('#entries').hidden?($('#next').hidden?1:2):0,s:sTab}));
   try{await (await navigator.serviceWorker?.getRegistration())?.update()}catch{}
   if(!busy())location.reload();
 }
@@ -468,7 +469,7 @@ function backWhere(){      // after an update: the same page as before
   let u=null;try{u=JSON.parse(sessionStorage.getItem('upd'))}catch{}
   if(!u||u.shown||Date.now()-u.t>60000)return;
   sessionStorage.setItem('upd',JSON.stringify({...u,shown:1}));
-  if(u.p&&u.p!=='home')go(u.p);if(u.k)kinds(1);setTimeout(()=>{$('#'+u.p).scrollTop=u.y},300);
+  if(u.p&&u.p!=='home')go(u.p);if(u.k)kinds(u.k);if(u.s)statTab(u.s);setTimeout(()=>{$('#'+u.p).scrollTop=u.y},300);
   if(u.v===VERSION)toast(`<span class="m"><b>App updated to ${VERSION}</b></span>`,null,3000);
 }
 // the open page stays right: price of an open signal, its result, and candles that arrive later
@@ -505,4 +506,4 @@ if('serviceWorker'in navigator){
   navigator.serviceWorker.addEventListener('message',async e=>{if(e.data?.open)openKey(e.data.open);if(e.data?.event&&D){const old=structuredClone(D);await merge();render(old,false);setTimeout(()=>load(),5000)}});
 }
 navigator.clearAppBadge?.().catch(()=>{});
-{const h=clean(decodeURIComponent(location.hash.slice(1))),c=h.length===24?h:store.get('code','');if(c)start(c);else askCode()}
+addEventListener('DOMContentLoaded',()=>{const h=clean(decodeURIComponent(location.hash.slice(1))),c=h.length===24?h:store.get('code','');if(c)start(c);else askCode()});      // only when all parts of the app are loaded
