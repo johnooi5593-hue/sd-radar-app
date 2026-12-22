@@ -1,6 +1,6 @@
 /* SD Radar phone app. Data is encrypted: it opens only with the private code saved on this phone. */
 'use strict';
-const VERSION='1.5';
+const VERSION='1.6';
 const $=(q,r=document)=>r.querySelector(q),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const standalone=matchMedia('(display-mode:standalone)').matches||navigator.standalone===true;
@@ -107,6 +107,8 @@ function chart(cv,T,upto,h){
     g.fillRect(x(i)-q/2,y(Math.max(b[0],b[3])),q,Math.max(1.4,Math.abs(y(b[0])-y(b[3]))));
   }
   g.globalAlpha=1;
+  if(T.ema){g.strokeStyle='#b092ffcc';g.lineWidth=1.5;g.beginPath();for(let i=0;i<=shown&&i<T.ema.length;i++)g[i?'lineTo':'moveTo'](x(i),Math.max(2,Math.min(h-2,y(T.ema[i]))));g.stroke()}
+  if(T.line&&shown>=T.line[0]){const [a,b,p,q]=T.line,e=Math.min(b,shown),m=b>a?p+(q-p)*(e-a)/(b-a):q;g.strokeStyle='#f4c862';g.lineWidth=2.6;g.beginPath();g.moveTo(x(a)-(a===b?bw:0),y(p));g.lineTo(x(e),y(m));g.stroke()}
   if(shown>=T.i){
     const L=[[T.o,'#eaf3f4']];
     if(plan)L.push([T.sl,'#ff5c6c'],[T.tp,'#35e0a1']);else if(!open&&shown>=J)L.push([T.c,(T.c-T.o)*T.d>=0?'#35e0a1':'#ff5c6c']);
@@ -166,8 +168,8 @@ async function pushed(){       // events that came with a notification, in case 
 }
 function add(e){
   if(!e.ev)return;
-  if(e.kind==='ready'){D.ready=[...(D.ready||[]).filter(r=>r.id!==e.ev.id),e.ev];return}
-  if(e.kind==='signal')D.ready=(D.ready||[]).filter(r=>r.sym!==e.ev.sym||r.tf!==e.ev.tf||r.dir!==e.ev.dir);
+  if(e.kind==='ready'){D.ready=[...(D.ready||[]).filter(r=>r.id!==e.ev.id&&!(e.ev.src==='Royce'&&r.src==='Royce'&&r.name===e.ev.name&&r.sym===e.ev.sym&&r.tf===e.ev.tf)),e.ev];return}
+  if(e.kind==='signal')D.ready=(D.ready||[]).filter(r=>r.sym!==e.ev.sym||r.tf!==e.ev.tf||r.dir!==e.ev.dir||(r.src==='Royce')!==(e.ev.src==='Royce')||(r.src==='Royce'&&r.name!==e.ev.zone));
   if(e.kind==='touch'||e.kind==='break'){addAlert(e.ev);return}
   if(e.kind==='trade'){const L=e.ev.src==='ct'?D.ct?.trades:D.trades;if(L&&!L.some(t=>t.k===e.ev.k))L.unshift(e.ev)}
   if(e.kind==='signal'&&!D.sigs.some(s=>s.id===e.ev.id))D.sigs.unshift(e.ev);
@@ -224,7 +226,7 @@ const posRow=p=>`<div class="pos" data-p="${esc(p.k)}"><div class="sh">${arrow(p
 const bits=m=>[0,1,2,3,4,5].filter(i=>m>>i&1).length,pct=s=>Math.round(bits(s.mask)/6*100);
 const snr=s=>/Support|Resistance|KEY|MAJOR|MINOR/i.test(s.zone);
 const RULES=s=>[snr(s)?`Fresh ${s.zone.toLowerCase()} (first visit)`:`Fresh ${s.zone.toLowerCase()} zone`,'Rejection candle closed',`Bigger trend is ${s.dir>0?'up':'down'}`,'Strong trend (ADX)',`SL ${s.dir>0?'below':'above'} the ${snr(s)?'level':'zone'}`,'RR 1:2'];
-const rules=s=>s.mask<0?`<p class="dim" style="margin-top:8px">Royce setup: ${esc(s.zone)}</p>`:`<div class="rules"><div class="ring"><svg viewBox="0 0 78 78"><circle cx="39" cy="39" r="32"/><circle class="v" data-p="${pct(s)}" cx="39" cy="39" r="32"/></svg><b>${pct(s)}%</b></div><ul>${RULES(s).map((q,i)=>`<li class="${s.mask>>i&1?'':'no'}">${esc(q)}</li>`).join('')}</ul></div>`;
+const rules=s=>isRy(s)?rySteps(s.zone,s.dir):s.mask<0?`<p class="dim" style="margin-top:8px">Royce setup: ${esc(s.zone)}</p>`:`<div class="rules"><div class="ring"><svg viewBox="0 0 78 78"><circle cx="39" cy="39" r="32"/><circle class="v" data-p="${pct(s)}" cx="39" cy="39" r="32"/></svg><b>${pct(s)}%</b></div><ul>${RULES(s).map((q,i)=>`<li class="${s.mask>>i&1?'':'no'}">${esc(q)}</li>`).join('')}</ul></div>`;
 const sigNow=s=>{const q=D.q?.[s.sym];return q==null?null:(q-s.entry)*s.dir/Math.abs(s.entry-s.stop)};
 const sigRes=s=>s.r!=null?`<div class="res ${cls(s.r)}">${rr(s.r)}</div>`:`<div class="res open">${sigNow(s)==null?'OPEN':rr(sigNow(s))}<small>open now</small></div>`;
 const sigCard=(s,i)=>`<button class="sig in" style="--n:${Math.min(i,6)*2}" data-s="${esc(s.id)}"><div class="sh2"><div><b>${esc(s.sym)}</b><div style="margin-top:6px"><span class="tag ${s.dir>0?'b':'s'}">${esc(s.name)}</span><span class="dim">${esc(s.tf)} \u00B7 ${when(s.t0)}</span></div><div class="dim" style="margin-top:5px;font-size:13px">${s.mask<0?'Royce':snr(s)?'SNR: '+esc(s.zone):esc(s.zone)+' zone'}</div></div>${sigRes(s)}</div><canvas class="cv" data-c="${esc(s.id)}"></canvas>${s.r==null&&D.q?.[s.sym]!=null?meter(s.entry,s.stop,s.target,D.q[s.sym],s.dir):''}${rules(s)}${s.old?'<p class="dim" style="margin-top:10px">Example from before the app started</p>':''}</button>`;
@@ -233,6 +235,7 @@ const sigT=(s,w)=>({s:s.sym,d:s.dir,o:s.entry,sl:s.stop,tp:s.target,zlo:s.zlo,zh
 async function drawSignals(anim){
   let W={};try{W=await barsFile('bsig')}catch{}
   document.querySelectorAll('#sigs canvas[data-c]').forEach(c=>{const s=D.sigs.find(s=>s.id===c.dataset.c),w=W[c.dataset.c];if(s&&w)chart(c,sigT(s,w),1e9,180);else c.style.display='none'});
+  ryW=W;drawWait();
   if(anim)rings($('#sigs'));else $('#sigs').querySelectorAll('.ring .v').forEach(c=>{c.style.transition='none';c.style.strokeDashoffset=201*(1-c.dataset.p/100)});
 }
 let shownSigs='',F=0,shownTrades='';
@@ -260,15 +263,16 @@ function render(old,first){
   const key=JSON.stringify([D.sigs,D.ver?.bsig]);
   if(key!==shownSigs){
     shownSigs=key;
-    const own=D.sigs.filter(s=>!s.old&&s.r!=null),sum=own.reduce((a,s)=>a+s.r,0);
+    document.querySelectorAll('#sf button').forEach(b=>b.classList.toggle('on',b.dataset.f===sf()));
+    const own=D.sigs.filter(s=>!s.old&&s.r!=null&&sfOk(s)),sum=own.reduce((a,s)=>a+s.r,0);
     $('#sigSum').innerHTML=own.length?`${own.filter(s=>s.r>0).length} won, ${own.filter(s=>s.r<=0).length} lost, total <b class="${cls(sum)}">${rr(sum)}</b>`:'New signals appear here at once.';
-    $('#sigs').innerHTML=D.sigs.slice(0,40).map(sigCard).join('');
+    $('#sigs').innerHTML=D.sigs.filter(sfOk).slice(0,40).map((s,i)=>isRy(s)?ryCard(s,i):sigCard(s,i)).join('');
     if($('#signals').classList.contains('on'))drawSignals(false);
   }
   if(old){       // something new came in while the app is open
     const a=D.sigs.find(s=>!s.old&&!old.sigs.some(o=>o.id===s.id)),had=new Set(allTrades(old).map(o=>o.k)),t=!!old.ct===!!D.ct&&allTrades(D).find(t=>!had.has(t.k));
     const n=(D.alerts||[]).find(x=>x.type==='break'&&!(old.alerts||[]).some(o=>o.id===x.id));
-    if(a)toast(`${arrow(a.dir)}<span class="m"><b>${esc(a.name)} ${esc(a.sym)} \u00B7 ${esc(a.tf)}</b><br><small>New signal. Tap to open.</small></span>`,()=>openKey('s:'+a.id));
+    if(a)toast(`${arrow(a.dir)}<span class="m"><b>${esc(a.name)} ${esc(a.sym)} \u00B7 ${esc(a.tf)}</b><br><small>${isRy(a)?'Royce: '+esc(RYN[a.zone]):'New signal'}. Tap to open.</small></span>`,()=>openKey('s:'+a.id));
     else if(t)toast(`${arrow(t.d)}<span class="m"><b>${esc(t.s)} closed ${money(t.p,1)}</b><br><small>Tap to watch the replay.</small></span>`,()=>openKey('t:'+t.k));
     else if(n&&old.alerts)toast(`<span class="dir b">\u26A1</span><span class="m"><b>${esc(n.sym)} \u00B7 ${esc(n.tf)}</b><br><small>${esc(n.text)}</small></span>`,()=>openKey('alerts'));
   }
@@ -279,10 +283,11 @@ let readyKey='';
 function readyCards(){
   const now=Date.now()/1000,L=(D?.ready||[]).filter(r=>r.end>now),key=L.map(r=>r.id).join();
   if(key!==readyKey){readyKey=key;
-    $('#readyBox').innerHTML=L.map(r=>`<div class="ready ${r.dir>0?'b':'s'}" data-r="${esc(r.id)}"><div class="ring"><svg viewBox="0 0 78 78"><circle cx="39" cy="39" r="32"/><circle class="v" cx="39" cy="39" r="32"/></svg><b></b></div><div><strong>Get ready to ${r.dir>0?'BUY':'SELL'}</strong><p>${esc(r.sym)} \u00B7 ${esc(r.tf)} \u00B7 ${esc(r.name)} ${px(r.sym,r.lo)} \u2013 ${px(r.sym,r.hi)}</p><ul><li>Price is at the level</li><li>Bigger trend agrees</li><li class="w">Wait for the reversal candle to close</li></ul><p>If it comes, the stop goes near ${px(r.sym,r.stop)}</p></div></div>`).join('')}
+    $('#readyBox').innerHTML=L.map(r=>isRy(r)?ryReady(r):`<div class="ready ${r.dir>0?'b':'s'}" data-r="${esc(r.id)}"><div class="ring"><svg viewBox="0 0 78 78"><circle cx="39" cy="39" r="32"/><circle class="v" cx="39" cy="39" r="32"/></svg><b></b></div><div><strong>Get ready to ${r.dir>0?'BUY':'SELL'}</strong><p>${esc(r.sym)} \u00B7 ${esc(r.tf)} \u00B7 ${esc(r.name)} ${px(r.sym,r.lo)} \u2013 ${px(r.sym,r.hi)}</p><ul><li>Price is at the level</li><li>Bigger trend agrees</li><li class="w">Wait for the reversal candle to close</li></ul><p>If it comes, the stop goes near ${px(r.sym,r.stop)}</p></div></div>`).join('')}
+  ryWaiting(L);
   for(const r of L){
-    const el=$(`[data-r="${CSS.escape(r.id)}"]`);let c=r.close;while(c<now)c+=r.ps;const s=Math.max(0,Math.round(c-now));
-    $('.ring b',el).textContent=s>=3600?Math.floor(s/3600)+'h '+two(Math.floor(s%3600/60)):Math.floor(s/60)+':'+two(s%60);$('.v',el).style.strokeDashoffset=201*(1-s/r.ps);
+    const el=$(`[data-r="${CSS.escape(r.id)}"]`);let c=r.close;if(isRy(r))c=r.end;while(c<now)c+=r.ps;const s=Math.max(0,Math.round(c-now));
+    $('.ring b',el).textContent=s>=3600?Math.floor(s/3600)+'h '+two(Math.floor(s%3600/60)):Math.floor(s/60)+':'+two(s%60);$('.v',el).style.strokeDashoffset=201*(1-Math.min(1,s/(isRy(r)?r.end-r.t0:r.ps)));
   }
 }
 setInterval(()=>{if(D&&!document.hidden)readyCards()},1000);
@@ -331,6 +336,7 @@ function closeSheet(){cancelAnimationFrame(raf);$('#sheet').classList.remove('on
 async function openKey(k){
   if(!D||!k)return;
   if(k==='home'){closeSheet();go('home');return}
+  if(k==='ry'){closeSheet();go('signals');kinds(0);return}
   if(k==='alerts'){closeSheet();go('signals');kinds(1);return}
   const id=k.slice(2);
   if(k[0]==='s'){const s=D.sigs.find(s=>s.id===id);if(s){let w;try{w=(await barsFile('bsig'))[id]}catch{}show(sigT(s,w))}}
@@ -339,7 +345,7 @@ async function openKey(k){
 function show(T){
   const s=T.sig,open=!!s&&s.r==null;
   const sh=sheet(`<div class="top"><button class="x" aria-label="Close">\u2715</button><span class="dim">${s?esc(s.src)+' signal':T.src==='ct'?'cTrader trade':'Trade'}${T.b?' \u00B7 '+esc(T.tf):''}</span><span style="width:44px"></span></div>
-  <h1 style="margin-bottom:4px">${esc(T.s)}</h1><span class="tag ${T.d>0?'b':'s'}">${s?esc(s.name):T.d>0?'BUY':'SELL'}</span><span class="dim">${when(T.t0)}</span><div class="big" id="pn">&nbsp;</div>
+  ${s&&isRy(s)?`<div class="ryh" style="margin:14px 0">${ryHead(s.zone,s.dir)}</div>`:''}<h1 style="margin-bottom:4px">${esc(T.s)}</h1><span class="tag ${T.d>0?'b':'s'}">${s?esc(s.name):T.d>0?'BUY':'SELL'}</span><span class="dim">${when(T.t0)}</span><div class="big" id="pn">&nbsp;</div>
   ${T.b?'<canvas class="cv" id="rc"></canvas>':'<p class="note" style="margin:10px 0">No candles for this one, so there is no replay.</p>'}${s?rules(s):''}
   ${s?'<p class="dim" style="margin-top:14px;font-size:13px">Tap a price to copy it.</p>':''}<div class="kv"${s?' data-copy style="margin-top:6px"':''}><div><small>Entry</small><b>${px(T.s,T.o)}</b></div><div><small>${s?'Stop':'Exit'}</small><b>${px(T.s,s?T.sl:T.c)}</b></div><div><small>${s?'Target':'Size'}</small><b>${s?px(T.s,T.tp):T.v+' lot'}</b></div><div><small>${open?'Status':'Closed'}</small><b>${open?'Open now':when(T.t1)}</b></div></div>
   ${open?'<button class="btn" id="enter">Enter this trade</button>':''}${T.b?`<button class="btn${open?' g':''}" id="again">Play again</button>`:''}${s?'<p class="note">Result is on chart prices, spread not included. Trading is risky.</p>':''}`);
@@ -373,7 +379,7 @@ $('#radarBox').onclick=e=>{
 };
 
 /* ---------- notifications ---------- */
-const PREF={ready:'Get ready: price is at a level, trend agrees',signal:'New BUY and SELL signals',result:'Signal results (win or loss)',trade:'My trades: opened and closed',break:'Channel, flag and zone breaks',touch:'Price touches SNR or a zone (many)'};
+const PREF={ready:'Get ready: price is at a level, trend agrees',signal:'New BUY and SELL signals',result:'Signal results (win or loss)',trade:'My trades: opened and closed',royce:'Royce signals (gold M5, many each day)',break:'Channel, flag and zone breaks',touch:'Price touches SNR or a zone (many)'};
 const canPush=()=>'serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window;
 const sid=async u=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(u)))].map(b=>b.toString(16).padStart(2,'0')).join('').slice(0,12);
 const bin=s=>from64(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4));
