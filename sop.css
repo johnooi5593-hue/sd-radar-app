@@ -1,0 +1,16 @@
+/* SOP: the steps of the setup, shown when a signal is opened */
+.sop{background:var(--panel);border-radius:20px;padding:16px;margin-top:14px;text-align:left}
+.sop.rs{background:#1a1230;box-shadow:inset 0 0 0 1.5px #f4c86255}
+.sop h3{font-size:18px;font-weight:800;margin:0;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.sop h3 small{font-size:12px;font-weight:400;color:var(--dim);text-align:right}
+.sop h4{font-size:13px;font-weight:700;margin:16px 0 2px;color:var(--dim)}
+.sop ol,.sop ul{list-style:none;margin:0;padding:0}
+.sop li{display:flex;gap:11px;align-items:flex-start;padding:8px 0;font-size:14.5px;line-height:1.35}
+.sop li i{flex:none;width:23px;height:23px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:12px;background:var(--panel2);color:var(--tx);margin-top:-1px}
+.sop li.ok i{background:#12803b;color:#fff}.sop li.bad i{background:#c22f3b;color:#fff}.sop li.bad{color:#ffb3ba}
+.sop li.me i{background:none;box-shadow:inset 0 0 0 2px var(--amber);color:var(--amber)}
+.sop .key{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:12px;color:var(--dim)}
+.sop .key b{font-weight:700;color:var(--win)}.sop .key b+b,.sop .key .m{color:var(--amber)}
+.sop .aft{margin-top:12px;font-size:13px;color:var(--dim)}
+.in .sop{animation:none}
+[data-sop]{cursor:pointer}

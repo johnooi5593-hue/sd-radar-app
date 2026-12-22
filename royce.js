@@ -24,9 +24,9 @@ function ryCard(s,i){
   const done=s.r!=null,big=done?(s.r>=0?'+':'\u2212')+ryPts(s,s.r)+' pts':ryPts(s)+' pts',how=!done?'stop and target':s.r===1?'target hit':s.r===-1?'stop hit':'closed by time';
   return`<div class="ry in" style="--n:${Math.min(i,6)*2}"><button class="ryb" data-s="${esc(s.id)}">${ryHead(s.zone,s.dir,big,how,done?cls(s.r):'')}${ryMeta(s,esc(s.name),when(s.t0))}<canvas class="cv" data-c="${esc(s.id)}"></canvas>${!done&&D.q?.[s.sym]!=null?meter(s.entry,s.stop,s.target,D.q[s.sym],s.dir):''}${rySteps(s.zone,s.dir)}</button>${done?'':`<button class="btn" data-enter="${esc(s.id)}">Enter this trade</button>`}</div>`;
 }
-const ryWait=r=>`<div class="ry in" style="--n:0">${ryHead(r.name,r.dir,px(r.sym,r.entry),'waiting for this price','')}${ryMeta(r,r.dir>0?'BUY soon?':'SELL soon?','until '+when(r.end).split(' ').pop())}<canvas class="cv" data-w="${esc(r.id)}"></canvas>${rySteps(r.name,r.dir,true)}<p class="left">No trade yet. SL ${px(r.sym,r.stop)} \u00B7 TP ${px(r.sym,r.target)}</p></div>`;
+const ryWait=r=>`<div class="ry in" style="--n:0" data-sop="${esc(r.id)}">${ryHead(r.name,r.dir,px(r.sym,r.entry),'waiting for this price','')}${ryMeta(r,r.dir>0?'BUY soon?':'SELL soon?','until '+when(r.end).split(' ').pop())}<canvas class="cv" data-w="${esc(r.id)}"></canvas>${rySteps(r.name,r.dir,true)}<p class="left">No trade yet. SL ${px(r.sym,r.stop)} \u00B7 TP ${px(r.sym,r.target)}</p></div>`;
 /* on Home: a short card with a countdown */
-const ryReady=r=>`<button class="ready ryr" data-r="${esc(r.id)}" data-ry><div class="ring"><svg viewBox="0 0 78 78"><circle cx="39" cy="39" r="32"/><circle class="v" cx="39" cy="39" r="32"/></svg><b></b></div><div><div class="by">ROYCE <span>${esc(RYN[r.name])}</span></div><strong>Get ready to ${r.dir>0?'BUY':'SELL'}</strong><p>${esc(r.sym)} \u00B7 ${esc(r.tf)} \u00B7 only if price reaches <b>${px(r.sym,r.entry)}</b></p><p>No trade yet. SL ${px(r.sym,r.stop)} \u00B7 TP ${px(r.sym,r.target)}</p></div></button>`;
+const ryReady=r=>`<button class="ready ryr" data-r="${esc(r.id)}" data-sop="${esc(r.id)}"><div class="ring"><svg viewBox="0 0 78 78"><circle cx="39" cy="39" r="32"/><circle class="v" cx="39" cy="39" r="32"/></svg><b></b></div><div><div class="by">ROYCE <span>${esc(RYN[r.name])}</span></div><strong>Get ready to ${r.dir>0?'BUY':'SELL'}</strong><p>${esc(r.sym)} \u00B7 ${esc(r.tf)} \u00B7 only if price reaches <b>${px(r.sym,r.entry)}</b></p><p>No trade yet. SL ${px(r.sym,r.stop)} \u00B7 TP ${px(r.sym,r.target)}</p></div></button>`;
 /* All / SD Radar / Royce */
 const sf=()=>store.get('sf',''),sfOk=s=>!sf()||(sf()==='ry')===(s.src==='Royce');
 let ryW={};
@@ -40,4 +40,4 @@ function ryWaiting(L){
   if(k===ryKey)return;ryKey=k;$('#ryWait').innerHTML=R.map(ryWait).join('');drawWait();
 }
 $('#sf').onclick=e=>{const b=e.target.closest('button');if(!b)return;store.set('sf',b.dataset.f);shownSigs='';ryKey=null;render(D,false);drawSignals(true)};
-document.addEventListener('click',e=>{const b=e.target.closest('[data-enter]');if(b){const s=D.sigs.find(s=>s.id===b.dataset.enter);if(s)enterTrade({sym:s.sym,dir:s.dir,sl:s.stop,tp:s.target,from:s.id})}else if(e.target.closest('[data-ry]')){go('signals');kinds(0)}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-enter]');if(b){const s=D.sigs.find(s=>s.id===b.dataset.enter);if(s)enterTrade({sym:s.sym,dir:s.dir,sl:s.stop,tp:s.target,from:s.id})}});

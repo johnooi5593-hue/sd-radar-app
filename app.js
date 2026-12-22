@@ -1,6 +1,6 @@
 /* SD Radar phone app. Data is encrypted: it opens only with the private code saved on this phone. */
 'use strict';
-const VERSION='1.6';
+const VERSION='1.8';
 const $=(q,r=document)=>r.querySelector(q),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const standalone=matchMedia('(display-mode:standalone)').matches||navigator.standalone===true;
@@ -87,6 +87,7 @@ function toast(html,go,ms=6000){
 
 /* ---------- candles ---------- */
 function chart(cv,T,upto,h){
+  if(T.al)return snrChart(cv,T,upto,h);
   const w=cv.clientWidth,r=Math.min(3,devicePixelRatio||1);if(!w)return T.o;
   cv.style.height=h+'px';
   if(cv.width!==Math.round(w*r)||cv.height!==Math.round(h*r)){cv.width=Math.round(w*r);cv.height=Math.round(h*r)}
@@ -201,7 +202,7 @@ function status(){
 const shownBal=()=>W.pos.length?W.acc.equity:W.acc.balance;
 // new prices: move the numbers and markers without drawing the lists again
 function liveNumbers(before){
-  status();$('#balName').textContent=W.pos.length?'Equity':'Balance';
+  status();alertPrices();$('#balName').textContent=W.pos.length?'Equity':'Balance';
   if(before!==shownBal())count($('#bal'),shownBal(),v=>money(v),600,before);
   const key=openKeyList();if(key!==shownOpen){openBox();return}
   const set=(el,o,sl,tp,c,d)=>{const m=$('.meter b',el);if(m&&sl&&tp){m.style.left=Math.max(0,Math.min(100,(c-sl)/(tp-sl)*100))+'%';m.className=(c-o)*d>=0?'g':'r'}};
@@ -258,8 +259,7 @@ function render(old,first){
     $('#mk').innerHTML=barList(W.symbols);$('#se').innerHTML=barList(W.sessions);
   }
   tradeList();
-  $('#alerts').innerHTML=(D.alerts||[]).map((a,i)=>`<div class="row in" style="--n:${Math.min(i,10)}"><span class="dir ${/SUPPORT|DEMAND|break UP|above/.test(a.text)?'b':'s'}">${a.type==='touch'?'\u25CE':'\u26A1'}</span><span class="m"><b>${esc(a.sym)} \u00B7 ${esc(a.tf)}</b><small style="display:block;color:var(--tx)">${a.type==='touch'?'At ':''}${esc(a.text)}</small><small>${when(a.t0)} \u00B7 price ${px(a.sym,a.price)}</small></span></div>`).join('')||'<p class="note">Nothing yet. Support and resistance touches and breaks appear here at once.</p>';
-  if(D.alerts?.length)$('#alerts').insertAdjacentHTML('beforeend','<p class="note">These only say where price is. They are not entry signals.</p>');
+  alertCards();
   const key=JSON.stringify([D.sigs,D.ver?.bsig]);
   if(key!==shownSigs){
     shownSigs=key;
@@ -274,7 +274,7 @@ function render(old,first){
     const n=(D.alerts||[]).find(x=>x.type==='break'&&!(old.alerts||[]).some(o=>o.id===x.id));
     if(a)toast(`${arrow(a.dir)}<span class="m"><b>${esc(a.name)} ${esc(a.sym)} \u00B7 ${esc(a.tf)}</b><br><small>${isRy(a)?'Royce: '+esc(RYN[a.zone]):'New signal'}. Tap to open.</small></span>`,()=>openKey('s:'+a.id));
     else if(t)toast(`${arrow(t.d)}<span class="m"><b>${esc(t.s)} closed ${money(t.p,1)}</b><br><small>Tap to watch the replay.</small></span>`,()=>openKey('t:'+t.k));
-    else if(n&&old.alerts)toast(`<span class="dir b">\u26A1</span><span class="m"><b>${esc(n.sym)} \u00B7 ${esc(n.tf)}</b><br><small>${esc(n.text)}</small></span>`,()=>openKey('alerts'));
+    else if(n&&old.alerts)toast(`<span class="dir b">\u26A1</span><span class="m"><b>${esc(n.sym)} \u00B7 ${esc(n.tf)}</b><br><small>${esc(n.text)}</small></span>`,()=>openKey('a:'+n.id));
   }
   noteCard();readyCards();
 }
@@ -283,7 +283,7 @@ let readyKey='';
 function readyCards(){
   const now=Date.now()/1000,L=(D?.ready||[]).filter(r=>r.end>now),key=L.map(r=>r.id).join();
   if(key!==readyKey){readyKey=key;
-    $('#readyBox').innerHTML=L.map(r=>isRy(r)?ryReady(r):`<div class="ready ${r.dir>0?'b':'s'}" data-r="${esc(r.id)}"><div class="ring"><svg viewBox="0 0 78 78"><circle cx="39" cy="39" r="32"/><circle class="v" cx="39" cy="39" r="32"/></svg><b></b></div><div><strong>Get ready to ${r.dir>0?'BUY':'SELL'}</strong><p>${esc(r.sym)} \u00B7 ${esc(r.tf)} \u00B7 ${esc(r.name)} ${px(r.sym,r.lo)} \u2013 ${px(r.sym,r.hi)}</p><ul><li>Price is at the level</li><li>Bigger trend agrees</li><li class="w">Wait for the reversal candle to close</li></ul><p>If it comes, the stop goes near ${px(r.sym,r.stop)}</p></div></div>`).join('')}
+    $('#readyBox').innerHTML=L.map(r=>isRy(r)?ryReady(r):`<div class="ready ${r.dir>0?'b':'s'}" data-r="${esc(r.id)}" data-sop="${esc(r.id)}"><div class="ring"><svg viewBox="0 0 78 78"><circle cx="39" cy="39" r="32"/><circle class="v" cx="39" cy="39" r="32"/></svg><b></b></div><div><strong>Get ready to ${r.dir>0?'BUY':'SELL'}</strong><p>${esc(r.sym)} \u00B7 ${esc(r.tf)} \u00B7 ${esc(r.name)} ${px(r.sym,r.lo)} \u2013 ${px(r.sym,r.hi)}</p><ul><li>Price is at the level</li><li>Bigger trend agrees</li><li class="w">Wait for the reversal candle to close</li></ul><p>If it comes, the stop goes near ${px(r.sym,r.stop)}</p></div></div>`).join('')}
   ryWaiting(L);
   for(const r of L){
     const el=$(`[data-r="${CSS.escape(r.id)}"]`);let c=r.close;if(isRy(r))c=r.end;while(c<now)c+=r.ps;const s=Math.max(0,Math.round(c-now));
@@ -339,6 +339,7 @@ async function openKey(k){
   if(k==='ry'){closeSheet();go('signals');kinds(0);return}
   if(k==='alerts'){closeSheet();go('signals');kinds(1);return}
   const id=k.slice(2);
+  if(k[0]==='a'){openAlert(id);return}
   if(k[0]==='s'){const s=D.sigs.find(s=>s.id===id);if(s){let w;try{w=(await barsFile('bsig'))[id]}catch{}show(sigT(s,w))}}
   else{const t=allTrades(D).find(t=>t.k===id);if(t){let w;try{if(t.m)w=(await barsFile('b'+t.m.replace('-','')))[id]}catch{}show({...t,...(w||{}),d:t.d,c:t.c})}}
 }
@@ -348,7 +349,7 @@ function show(T){
   ${s&&isRy(s)?`<div class="ryh" style="margin:14px 0">${ryHead(s.zone,s.dir)}</div>`:''}<h1 style="margin-bottom:4px">${esc(T.s)}</h1><span class="tag ${T.d>0?'b':'s'}">${s?esc(s.name):T.d>0?'BUY':'SELL'}</span><span class="dim">${when(T.t0)}</span><div class="big" id="pn">&nbsp;</div>
   ${T.b?'<canvas class="cv" id="rc"></canvas>':'<p class="note" style="margin:10px 0">No candles for this one, so there is no replay.</p>'}${s?rules(s):''}
   ${s?'<p class="dim" style="margin-top:14px;font-size:13px">Tap a price to copy it.</p>':''}<div class="kv"${s?' data-copy style="margin-top:6px"':''}><div><small>Entry</small><b>${px(T.s,T.o)}</b></div><div><small>${s?'Stop':'Exit'}</small><b>${px(T.s,s?T.sl:T.c)}</b></div><div><small>${s?'Target':'Size'}</small><b>${s?px(T.s,T.tp):T.v+' lot'}</b></div><div><small>${open?'Status':'Closed'}</small><b>${open?'Open now':when(T.t1)}</b></div></div>
-  ${open?'<button class="btn" id="enter">Enter this trade</button>':''}${T.b?`<button class="btn${open?' g':''}" id="again">Play again</button>`:''}${s?'<p class="note">Result is on chart prices, spread not included. Trading is risky.</p>':''}`);
+  ${s?sopSig(s):''}${open?'<button class="btn" id="enter">Enter this trade</button>':''}${T.b?`<button class="btn${open?' g':''}" id="again">Play again</button>`:''}${s?'<p class="note">Result is on chart prices, spread not included. Trading is risky.</p>':''}`);
   if(s)rings(sh);
   if(open)$('#enter').onclick=()=>enterTrade({sym:s.sym,dir:s.dir,sl:s.stop,tp:s.target,from:s.id});
   const pn=$('#pn'),v=open?sigNow(s)??0:s?T.r:T.p,move=(T.c-T.o)*T.d,fmt=q=>s?rr(v<0?-Math.abs(q):q):money(q,1);
@@ -367,7 +368,7 @@ function go(id){
   $('#'+id).scrollTop=0;if(id==='signals'&&D)drawSignals(true);
 }
 $('#nav').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.g)};
-function kinds(i){[...$('#kinds').querySelectorAll('button')].forEach((b,j)=>b.classList.toggle('on',i===j));$('#kinds i').style.transform=`translateX(${i*100}%)`;$('#alerts').hidden=!i;$('#entries').hidden=!!i;if(!i&&D)drawSignals(true)}
+function kinds(i){[...$('#kinds').querySelectorAll('button')].forEach((b,j)=>b.classList.toggle('on',i===j));$('#kinds i').style.transform=`translateX(${i*100}%)`;$('#alerts').hidden=!i;$('#entries').hidden=!!i;if(D)i?drawAlerts():drawSignals(true)}
 [...$('#kinds').querySelectorAll('button')].forEach((b,i)=>b.onclick=()=>kinds(i));
 [...$('#seg').querySelectorAll('button')].forEach((b,i,A)=>b.onclick=()=>{F=i;A.forEach(q=>q.classList.toggle('on',q===b));$('#seg i').style.transform=`translateX(${i*100}%)`;D&&tradeList()});
 document.addEventListener('click',e=>{const a=e.target.closest('[data-t]'),b=e.target.closest('[data-s]');if(a)openKey('t:'+a.dataset.t);else if(b)openKey('s:'+b.dataset.s)});

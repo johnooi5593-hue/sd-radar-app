@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="SD Radar">
 <title>SD Radar</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="app.css"><link rel="stylesheet" href="royce.css"></head>
+<link rel="stylesheet" href="app.css"><link rel="stylesheet" href="royce.css"><link rel="stylesheet" href="snr.css"><link rel="stylesheet" href="sop.css"></head>
 <body><div id="app">
 <div id="splash"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" fill="none" stroke="#1d3038" stroke-width="3"/><circle cx="60" cy="60" r="32" fill="none" stroke="#1d3038" stroke-width="3"/><path class="sw" d="M60 60 L60 6 A54 54 0 0 1 107 33 Z" fill="#22d3c5" opacity=".75"/></svg><div class="logo" style="font-size:27px">SD <span>RADAR</span></div></div>
 <button id="toast"></button><div id="gate"></div>
@@ -23,7 +23,7 @@
  <h2>Your growth</h2><div class="panel" id="growth"></div>
  <h2>Last trades</h2><div id="last"></div>
 </section>
-<section class="scr" id="signals"><h1>Signals</h1><div class="seg" id="kinds" style="grid-template-columns:1fr 1fr"><i style="width:calc((100% - 8px)/2)"></i><button class="on">Entries</button><button>SNR &amp; breaks</button></div><div id="alerts" hidden></div><div id="entries"><div class="chips" id="sf"><button data-f="">All</button><button data-f="sd">SD Radar</button><button data-f="ry">Royce</button></div><div id="ryWait"></div><p class="dim" id="sigSum" style="margin:0 0 14px"></p><div id="sigs"></div><p class="note">Losses are shown the same way as wins. The checklist is not a win rate. Results are on chart prices, spread not included.</p></div></section>
+<section class="scr" id="signals"><h1>Signals</h1><div class="seg" id="kinds" style="grid-template-columns:1fr 1fr"><i style="width:calc((100% - 8px)/2)"></i><button class="on">Entries</button><button>SNR &amp; breaks</button></div><div id="alerts" hidden><div class="chips" id="af"><button data-f="">All</button><button data-f="touch">SNR touches</button><button data-f="break">Breaks</button></div><div id="alist"></div></div><div id="entries"><div class="chips" id="sf"><button data-f="">All</button><button data-f="sd">SD Radar</button><button data-f="ry">Royce</button></div><div id="ryWait"></div><p class="dim" id="sigSum" style="margin:0 0 14px"></p><div id="sigs"></div><p class="note">Losses are shown the same way as wins. The checklist is not a win rate. Results are on chart prices, spread not included.</p></div></section>
 <section class="scr" id="trades"><h1>Trades</h1><div class="seg src" hidden></div><div class="seg" id="seg"><i></i><button class="on">All</button><button>Wins</button><button>Losses</button></div><div id="list"></div></section>
 <section class="scr" id="stats"><h1>Stats</h1><div class="seg src" hidden></div><div class="stats" id="ss"></div><h2>Each trading day</h2><div class="cal" id="cal"></div><h2>Profit by market</h2><div class="panel" id="mk"></div><h2>Profit by session</h2><div class="panel" id="se"></div><p class="note">Past results do not promise future results.</p></section>
 <div id="sheet" role="dialog" aria-label="Details"></div>
@@ -32,4 +32,4 @@
 <button data-g="signals"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Signals</button>
 <button data-g="trades"><svg viewBox="0 0 24 24"><path d="M7 4v4M7 16v4M4.5 8h5v8h-5zM17 3v3M17 14v5M14.5 6h5v8h-5z"/></svg>Trades</button>
 <button data-g="stats"><svg viewBox="0 0 24 24"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg>Stats</button></nav>
-</div><script src="config.js"></script><script src="app.js"></script><script src="royce.js"></script><script src="trade.js"></script></body></html>
+</div><script src="config.js"></script><script src="app.js"></script><script src="royce.js"></script><script src="snr.js"></script><script src="sop.js"></script><script src="trade.js"></script></body></html>
