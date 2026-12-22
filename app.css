@@ -125,6 +125,9 @@ nav{bottom:calc(14px + env(safe-area-inset-bottom)/2)}
 @keyframes pulse{0%{box-shadow:0 0 0 0 #35e0a188}70%,100%{box-shadow:0 0 0 9px #35e0a100}}
 .ask{background:#0d2b2c;border-radius:18px;padding:16px;margin:0 0 12px}
 .ask p{color:#a9c6c8;margin-top:2px}
+.seg[hidden]{display:none}
+.seg.src{grid-template-columns:repeat(var(--c,3),1fr);margin:10px 0 14px}
+.seg.src i{width:calc((100% - 8px)/var(--c,3))}
 .pos{display:block;width:100%;background:var(--panel);border-radius:16px;padding:12px 14px 14px;margin-bottom:8px}
 .pos .sh{align-items:center;gap:12px;justify-content:flex-start}
 .pos .sh b{font-size:15px;font-weight:700}

@@ -15,14 +15,15 @@
 <section class="scr on" id="home">
  <div class="top"><div class="logo">SD <span>RADAR</span></div><button id="gear" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M6 10a6 6 0 1 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7M10 20a2 2 0 0 0 4 0"/></svg></button></div>
  <div class="live" id="live"><i></i><span>Connecting</span></div>
+ <div class="seg src" hidden></div>
  <div id="radarBox"><canvas id="radar"></canvas><div class="core"><small id="balName">Balance</small><b id="bal">&nbsp;</b><em id="tot">&nbsp;</em></div></div>
  <div id="noteBox"></div><div class="stats" id="hs"></div><div id="openBox"></div>
  <h2>Your growth</h2><div class="panel" id="growth"></div>
  <h2>Last trades</h2><div id="last"></div>
 </section>
 <section class="scr" id="signals"><h1>Signals</h1><p class="dim" id="sigSum" style="margin:-6px 0 14px"></p><div id="sigs"></div><p class="note">Losses are shown the same way as wins. The checklist is not a win rate. Results are on chart prices, spread not included.</p></section>
-<section class="scr" id="trades"><h1>Trades</h1><div class="seg" id="seg"><i></i><button class="on">All</button><button>Wins</button><button>Losses</button></div><div id="list"></div></section>
-<section class="scr" id="stats"><h1>Stats</h1><div class="stats" id="ss"></div><h2>Each trading day</h2><div class="cal" id="cal"></div><h2>Profit by market</h2><div class="panel" id="mk"></div><h2>Profit by session</h2><div class="panel" id="se"></div><p class="note">Past results do not promise future results.</p></section>
+<section class="scr" id="trades"><h1>Trades</h1><div class="seg src" hidden></div><div class="seg" id="seg"><i></i><button class="on">All</button><button>Wins</button><button>Losses</button></div><div id="list"></div></section>
+<section class="scr" id="stats"><h1>Stats</h1><div class="seg src" hidden></div><div class="stats" id="ss"></div><h2>Each trading day</h2><div class="cal" id="cal"></div><h2>Profit by market</h2><div class="panel" id="mk"></div><h2>Profit by session</h2><div class="panel" id="se"></div><p class="note">Past results do not promise future results.</p></section>
 <div id="sheet" role="dialog" aria-label="Details"></div>
 <nav id="nav">
 <button class="on" data-g="home"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 12 18 6M12 8a4 4 0 1 0 4 4"/></svg>Home</button>

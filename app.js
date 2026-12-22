@@ -1,6 +1,6 @@
 /* SD Radar phone app. Data is encrypted: it opens only with the private code saved on this phone. */
 'use strict';
-const VERSION='1.0';
+const VERSION='1.1';
 const $=(q,r=document)=>r.querySelector(q),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const standalone=matchMedia('(display-mode:standalone)').matches||navigator.standalone===true;
@@ -56,7 +56,7 @@ async function onLive(m){
   if(m.ok&&answer){answer(m.ok);answer=null}
   if(!D)return;
   if(m.ev){const old=structuredClone(D);const e={ev:m.ev,kind:m.kind,t:m.at};heard.push(e);if(heard.length>30)heard.shift();add(e);render(old,false);setTimeout(()=>load(),6000);return}
-  if(m.live){const b=D.pos.length?D.acc.equity:D.acc.balance;D={...D,...m.live,seen:m.at};liveNumbers(b);if(m.pub>D.at+2&&Date.now()-lastLoad>5000)load()}
+  if(m.live){const b=shownBal(),ct=m.live.ct&&D.ct?{...D.ct,...m.live.ct}:D.ct;D={...D,...m.live,seen:m.at};if(ct)D.ct=ct;else delete D.ct;view();liveNumbers(b);if(m.pub>D.at+2&&Date.now()-lastLoad>5000)load()}
 }
 // send a message and, for a subscription, wait until your PC says it has it
 async function tell(obj){
@@ -135,7 +135,26 @@ function replay(cv,T,h,tick,done){
 }
 
 /* ---------- data ---------- */
-let D=null,BARS={},stale=false,lastLoad=0;
+let D=null,W=null,BARS={},stale=false,lastLoad=0;
+const SRC={all:'All',mt5:'MT5',ct:'cTrader'};
+const srcNow=()=>{const s=store.get('src','all');return!D?.ct?'mt5':s==='all'&&!D.all?'mt5':s};
+const allTrades=d=>d?.ct?[...d.trades,...d.ct.trades].sort((a,b)=>b.t1-a.t1):d?.trades||[];
+function view(){
+  const s=srcNow();
+  if(s==='mt5')W=D;
+  else if(s==='ct')W=D.ct;
+  else W={...D.all,acc:{balance:D.acc.balance+D.ct.acc.balance,equity:D.acc.equity+D.ct.acc.equity,currency:D.acc.currency},pos:[...D.pos,...D.ct.pos],trades:allTrades(D)};
+}
+function switches(){
+  const L=Object.keys(SRC).filter(k=>k!=='all'||D.all),s=srcNow();
+  document.querySelectorAll('.src').forEach(e=>{
+    e.hidden=!D.ct;if(!D.ct)return;
+    if(e.children.length!==L.length+1){e.style.setProperty('--c',L.length);e.innerHTML='<i></i>'+L.map(k=>`<button data-src="${k}">${SRC[k]}</button>`).join('')}
+    e.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.src===s));
+    e.firstChild.style.transform=`translateX(${L.indexOf(s)*100}%)`;
+  });
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-src]');if(!b||!D)return;store.set('src',b.dataset.src);const b0=shownBal();render(null,false);count($('#bal'),shownBal(),v=>money(v),700,b0)});
 const raw=(f,q)=>fetch(CFG.data+f+'?'+q,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'}).then(r=>{if(!r.ok)throw new Error(f+' '+r.status);return r.text()});
 async function barsFile(name){
   const v=D.ver?.[name];if(!v)return{};
@@ -147,7 +166,7 @@ async function pushed(){       // events that came with a notification, in case 
 }
 function add(e){
   if(!e.ev)return;
-  if(e.kind==='trade'&&!D.trades.some(t=>t.k===e.ev.k))D.trades.unshift(e.ev);
+  if(e.kind==='trade'){const L=e.ev.src==='ct'?D.ct?.trades:D.trades;if(L&&!L.some(t=>t.k===e.ev.k))L.unshift(e.ev)}
   if(e.kind==='signal'&&!D.sigs.some(s=>s.id===e.ev.id))D.sigs.unshift(e.ev);
   if(e.kind==='result'){const i=D.sigs.findIndex(s=>s.id===e.ev.id);if(i<0)D.sigs.unshift(e.ev);else if(D.sigs[i].r==null)D.sigs[i]=e.ev}
 }
@@ -158,7 +177,7 @@ async function load(first){
   try{
     const text=await raw('state.txt','t='+Date.now());
     const d=await unseal(text);stale=false;
-    if(!D||d.at>=D.at){const old=D;D=old?.seen>d.at?{...d,mt5:old.mt5,acc:old.acc,pos:old.pos,q:{...d.q,...old.q},seen:old.seen}:d;await merge();store.set('last',text);render(old,first)}
+    if(!D||d.at>=D.at){const old=D;D=old?.seen>d.at?{...d,mt5:old.mt5,acc:old.acc,pos:old.pos,q:{...d.q,...old.q},seen:old.seen,...(d.ct&&old.ct?{ct:{...d.ct,on:old.ct.on,acc:old.ct.acc,pos:old.ct.pos}}:{})}:d;await merge();store.set('last',text);render(old,first)}
   }catch(e){
     if(e.name==='OperationError'){askCode('That code does not open the data. Check it and try again.');return false}
     stale=true;if(!D){const t=store.get('last');if(t)try{D=await unseal(t);render(null,first)}catch{}}
@@ -169,34 +188,35 @@ async function load(first){
 /* ---------- drawing the pages ---------- */
 function status(){
   const e=$('#live');if(!D)return;const live=Date.now()-Live.heard<25000,old=live?0:Date.now()/1000-D.at;
-  const ok=(live||!stale)&&D.mt5&&old<1200;
+  const s=srcNow(),two=s==='all',up=(s==='ct'||D.mt5)&&(s==='mt5'||D.ct.on),ok=(live||!stale)&&up&&old<1200;
   e.className='live '+(ok?'ok':'off');
-  e.lastChild.textContent=stale&&!live?'No internet, last data '+when(D.at):!D.mt5?'MT5 is closed':old>=1200?'PC is off, last data '+when(D.at):live?'Live from MT5':'Updated '+when(D.at);
+  e.lastChild.textContent=stale&&!live?'No internet, last data '+when(D.at):s!=='ct'&&!D.mt5?'MT5 is closed':s!=='mt5'&&!D.ct.on?'cTrader robot is off':old>=1200?'PC is off, last data '+when(D.at):live?'Live from '+(two?'MT5 and cTrader':SRC[s]):'Updated '+when(D.at);
 }
-const shownBal=()=>D.pos.length?D.acc.equity:D.acc.balance;
+const shownBal=()=>W.pos.length?W.acc.equity:W.acc.balance;
 // new prices: move the numbers and markers without drawing the lists again
 function liveNumbers(before){
-  status();$('#balName').textContent=D.pos.length?'Equity':'Balance';
+  status();$('#balName').textContent=W.pos.length?'Equity':'Balance';
   if(before!==shownBal())count($('#bal'),shownBal(),v=>money(v),600,before);
   const key=openKeyList();if(key!==shownOpen){openBox();return}
   const set=(el,o,sl,tp,c,d)=>{const m=$('.meter b',el);if(m&&sl&&tp){m.style.left=Math.max(0,Math.min(100,(c-sl)/(tp-sl)*100))+'%';m.className=(c-o)*d>=0?'g':'r'}};
-  for(const p of D.pos){const el=$(`#openBox [data-p="${CSS.escape(p.k)}"]`);if(!el)continue;const q=$('.p',el);q.className='p '+cls(p.p);q.innerHTML=money(p.p,1)+`<small>${posR(p)!=null?rr(posR(p)):''}</small>`;set(el,p.o,p.sl0||p.sl,p.tp,p.c,p.d)}
+  for(const p of W.pos){const el=$(`#openBox [data-p="${CSS.escape(p.k)}"]`);if(!el)continue;const q=$('.p',el);q.className='p '+cls(p.p);q.innerHTML=money(p.p,1)+`<small>${posR(p)!=null?rr(posR(p)):''}</small>`;set(el,p.o,p.sl0||p.sl,p.tp,p.c,p.d)}
   for(const s of D.sigs)if(s.r==null&&sigNow(s)!=null)document.querySelectorAll(`[data-s="${CSS.escape(s.id)}"]`).forEach(el=>{const v=sigNow(s),q=$('.p',el),r=$('.res',el);if(q){q.className='p '+cls(v);q.textContent=rr(v)}if(r)r.firstChild.nodeValue=rr(v);set(el,s.entry,s.stop,s.target,D.q[s.sym],s.dir)});
 }
 let shownOpen='';
-const openKeyList=()=>JSON.stringify([D.pos.map(p=>[p.k,p.sl,p.tp]),D.sigs.filter(s=>s.r==null).map(s=>[s.id,D.q?.[s.sym]!=null])]);
+const openKeyList=()=>JSON.stringify([srcNow(),W.pos.map(p=>[p.k,p.sl,p.tp]),D.sigs.filter(s=>s.r==null).map(s=>[s.id,D.q?.[s.sym]!=null])]);
 function openBox(){
   shownOpen=openKeyList();const live=D.sigs.filter(s=>s.r==null);
-  $('#openBox').innerHTML=(D.pos.length?'<h2>Open trades</h2>'+D.pos.map(posRow).join(''):'')
+  $('#openBox').innerHTML=(W.pos.length?'<h2>Open trades</h2>'+W.pos.map(posRow).join(''):'')
     +(live.length?'<h2>Open signals</h2>'+live.map(s=>`<button class="pos" data-s="${esc(s.id)}"><div class="sh">${arrow(s.dir)}<span class="m"><b>${esc(s.sym)}</b><small>${esc(s.src)} \u00B7 ${esc(s.tf)} \u00B7 ${when(s.t0)}</small></span><span class="p ${sigNow(s)==null?'':cls(sigNow(s))}">${sigNow(s)==null?'Open':rr(sigNow(s))}</span></div>${D.q?.[s.sym]!=null?meter(s.entry,s.stop,s.target,D.q[s.sym],s.dir):''}</button>`).join(''):'');
 }
-const row=(t,n)=>`<button class="row in" style="--n:${n}" data-t="${esc(t.k)}">${arrow(t.d)}<span class="m"><b>${esc(t.s)}</b><small>${t.d>0?'Buy':'Sell'} ${t.v} \u00B7 ${when(t.t1)}</small></span><span class="p ${cls(t.p)}">${money(t.p,1)}<small>${t.r!=null?rr(t.r):(t.pips>0?'+':t.pips<0?'\u2212':'')+Math.abs(t.pips)+' pips'}</small></span></button>`;
+const from=t=>D.ct&&srcNow()==='all'?' \u00B7 '+(t.src==='ct'?'cTrader':'MT5'):'';
+const row=(t,n)=>`<button class="row in" style="--n:${n}" data-t="${esc(t.k)}">${arrow(t.d)}<span class="m"><b>${esc(t.s)}</b><small>${t.d>0?'Buy':'Sell'} ${t.v} \u00B7 ${when(t.t1)}${from(t)}</small></span><span class="p ${cls(t.p)}">${money(t.p,1)}<small>${t.r!=null?rr(t.r):(t.pips>0?'+':t.pips<0?'\u2212':'')+Math.abs(t.pips)+' pips'}</small></span></button>`;
 const posR=p=>p.sl0?((p.c-p.o)*p.d)/Math.abs(p.o-p.sl0):null;
 function meter(o,sl,tp,c,d){       // where the price is now between stop and target
   if(!sl||!tp)return'';const k=v=>Math.max(0,Math.min(100,(v-sl)/(tp-sl)*100));
   return`<div class="meter"><i style="left:${k(o)}%"></i><b style="left:${k(c)}%" class="${(c-o)*d>=0?'g':'r'}"></b></div>`;
 }
-const posRow=p=>`<div class="pos" data-p="${esc(p.k)}"><div class="sh">${arrow(p.d)}<span class="m"><b>${esc(p.s)}</b><small>${p.d>0?'Buy':'Sell'} ${p.v} at ${px(p.s,p.o)}</small></span><span class="p ${cls(p.p)}">${money(p.p,1)}<small>${posR(p)!=null?rr(posR(p)):''}</small></span></div>${meter(p.o,p.sl0||p.sl,p.tp,p.c,p.d)}</div>`;
+const posRow=p=>`<div class="pos" data-p="${esc(p.k)}"><div class="sh">${arrow(p.d)}<span class="m"><b>${esc(p.s)}</b><small>${p.d>0?'Buy':'Sell'} ${p.v} at ${px(p.s,p.o)}${from(p)}</small></span><span class="p ${cls(p.p)}">${money(p.p,1)}<small>${posR(p)!=null?rr(posR(p)):''}</small></span></div>${meter(p.o,p.sl0||p.sl,p.tp,p.c,p.d)}</div>`;
 const bits=m=>[0,1,2,3,4,5].filter(i=>m>>i&1).length,pct=s=>Math.round(bits(s.mask)/6*100);
 const RULES=s=>[`Fresh ${s.zone.toLowerCase()} zone`,'Rejection candle closed',`Bigger trend is ${s.dir>0?'up':'down'}`,'Strong trend (ADX)',`SL ${s.dir>0?'below':'above'} the zone`,'RR 1:2'];
 const rules=s=>s.mask<0?`<p class="dim" style="margin-top:8px">Royce setup: ${esc(s.zone)}</p>`:`<div class="rules"><div class="ring"><svg viewBox="0 0 78 78"><circle cx="39" cy="39" r="32"/><circle class="v" data-p="${pct(s)}" cx="39" cy="39" r="32"/></svg><b>${pct(s)}%</b></div><ul>${RULES(s).map((q,i)=>`<li class="${s.mask>>i&1?'':'no'}">${esc(q)}</li>`).join('')}</ul></div>`;
@@ -212,20 +232,21 @@ async function drawSignals(anim){
 }
 let shownSigs='',F=0,shownTrades='';
 function render(old,first){
-  const S=D.stats,fresh=!old;
+  const before=W;view();switches();
+  const S=W.stats,fresh=!old;
   status();
-  $('#balName').textContent=D.pos.length?'Equity':'Balance';
-  if(first)count($('#bal'),shownBal(),v=>money(v),1300);else if(old&&(old.pos.length?old.acc.equity:old.acc.balance)!==shownBal())count($('#bal'),shownBal(),v=>money(v),700,old.acc.equity);else if(!$('#bal')._run)$('#bal').textContent=money(shownBal());
+  $('#balName').textContent=W.pos.length?'Equity':'Balance';
+  if(first)count($('#bal'),shownBal(),v=>money(v),1300);else if(old&&before&&(before.pos.length?before.acc.equity:before.acc.balance)!==shownBal())count($('#bal'),shownBal(),v=>money(v),700,before.acc.equity);else if(!$('#bal')._run)$('#bal').textContent=money(shownBal());
   $('#tot').className=cls(S.total||0);$('#tot').textContent=money(S.total||0,1)+' in '+S.count+' trades';
   $('#hs').innerHTML=`<div><b>${S.win_rate??0}%</b><small>Win rate</small></div><div><b>${S.count}</b><small>Trades</small></div><div><b>${S.profit_factor??'\u2013'}</b><small>Profit factor</small></div>`;
   const live=D.sigs.filter(s=>s.r==null);openBox();
-  if(fresh||old.trades[0]?.k!==D.trades[0]?.k||old.trades.length!==D.trades.length){
-    curve();$('#last').innerHTML=D.trades.slice(0,4).map(row).join('')||'<p class="dim">No closed trades yet.</p>';
-    blips=D.symbols.map((s,i)=>({...s,a:i/D.symbols.length*6.2832+.35,r:i%2?.68:.9}));if(calm)requestAnimationFrame(radar);
+  if(fresh||before?.trades[0]?.k!==W.trades[0]?.k||before?.trades.length!==W.trades.length){
+    curve();$('#last').innerHTML=W.trades.slice(0,4).map(row).join('')||'<p class="dim">No closed trades yet.</p>';
+    blips=W.symbols.map((s,i)=>({...s,a:i/W.symbols.length*6.2832+.35,r:i%2?.68:.9}));if(calm)requestAnimationFrame(radar);
     shownTrades='';
     $('#ss').innerHTML=`<div><b class="win">${money(S.wins?S.gross_win/S.wins:0,1)}</b><small>Average win</small></div><div><b class="loss">${money(S.losses?S.gross_loss/S.losses:0)}</b><small>Average loss</small></div><div><b>${S.wins} / ${S.losses}</b><small>Wins / losses</small></div>`;
-    $('#cal').innerHTML=D.days.slice(-30).map((d,i)=>{const k=.14+Math.min(1,Math.abs(d.pnl)/40)*.34;return`<div class="in" style="--n:${i};background:rgba(${d.pnl>=0?'53,224,161':'255,92,108'},${k})">${dayName(d.day)}<b>${d.pnl>=0?'+':'\u2212'}$${Math.abs(d.pnl).toFixed(0)}</b></div>`}).join('');
-    $('#mk').innerHTML=barList(D.symbols);$('#se').innerHTML=barList(D.sessions);
+    $('#cal').innerHTML=W.days.slice(-30).map((d,i)=>{const k=.14+Math.min(1,Math.abs(d.pnl)/40)*.34;return`<div class="in" style="--n:${i};background:rgba(${d.pnl>=0?'53,224,161':'255,92,108'},${k})">${dayName(d.day)}<b>${d.pnl>=0?'+':'\u2212'}$${Math.abs(d.pnl).toFixed(0)}</b></div>`}).join('');
+    $('#mk').innerHTML=barList(W.symbols);$('#se').innerHTML=barList(W.sessions);
   }
   tradeList();
   const key=JSON.stringify([D.sigs,D.ver?.bsig]);
@@ -237,21 +258,21 @@ function render(old,first){
     if($('#signals').classList.contains('on'))drawSignals(false);
   }
   if(old){       // something new came in while the app is open
-    const a=D.sigs.find(s=>!s.old&&!old.sigs.some(o=>o.id===s.id)),t=D.trades.find(t=>!old.trades.some(o=>o.k===t.k));
+    const a=D.sigs.find(s=>!s.old&&!old.sigs.some(o=>o.id===s.id)),had=new Set(allTrades(old).map(o=>o.k)),t=!!old.ct===!!D.ct&&allTrades(D).find(t=>!had.has(t.k));
     if(a)toast(`${arrow(a.dir)}<span class="m"><b>${esc(a.name)} ${esc(a.sym)} \u00B7 ${esc(a.tf)}</b><br><small>New signal. Tap to open.</small></span>`,()=>openKey('s:'+a.id));
     else if(t)toast(`${arrow(t.d)}<span class="m"><b>${esc(t.s)} closed ${money(t.p,1)}</b><br><small>Tap to watch the replay.</small></span>`,()=>openKey('t:'+t.k));
   }
   noteCard();
 }
 function curve(){
-  const c=[0,...D.curve],hi=Math.max(...c),lo=Math.min(...c),Y=v=>8+(hi-v)/((hi-lo)||1)*104,n=Math.max(1,c.length-1);
+  const c=[0,...W.curve],hi=Math.max(...c),lo=Math.min(...c),Y=v=>8+(hi-v)/((hi-lo)||1)*104,n=Math.max(1,c.length-1);
   const d='M'+c.map((v,i)=>(i/n*340).toFixed(1)+' '+Y(v).toFixed(1)).join('L');
-  $('#growth').innerHTML=`<svg class="curve" viewBox="0 0 340 120" preserveAspectRatio="none"><defs><linearGradient id="gr" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#22d3c5" stop-opacity=".3"/><stop offset="1" stop-color="#22d3c5" stop-opacity="0"/></linearGradient><clipPath id="cp"><rect x="0" y="-5" width="340" height="130"/></clipPath></defs><line x1="0" x2="340" y1="${Y(0)}" y2="${Y(0)}" stroke="#2a424b" stroke-dasharray="4 5"/><g clip-path="url(#cp)"><path d="${d}L340 120L0 120Z" fill="url(#gr)"/><path class="l" vector-effect="non-scaling-stroke" d="${d}"/></g></svg><p class="dim" style="margin-top:10px;font-size:13px">Biggest drop from a high: <b class="loss">${money(D.stats.max_dd_usd||0)}</b></p>`;
+  $('#growth').innerHTML=`<svg class="curve" viewBox="0 0 340 120" preserveAspectRatio="none"><defs><linearGradient id="gr" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#22d3c5" stop-opacity=".3"/><stop offset="1" stop-color="#22d3c5" stop-opacity="0"/></linearGradient><clipPath id="cp"><rect x="0" y="-5" width="340" height="130"/></clipPath></defs><line x1="0" x2="340" y1="${Y(0)}" y2="${Y(0)}" stroke="#2a424b" stroke-dasharray="4 5"/><g clip-path="url(#cp)"><path d="${d}L340 120L0 120Z" fill="url(#gr)"/><path class="l" vector-effect="non-scaling-stroke" d="${d}"/></g></svg><p class="dim" style="margin-top:10px;font-size:13px">Biggest drop from a high: <b class="loss">${money(W.stats.max_dd_usd||0)}</b></p>`;
 }
 const barList=A=>{const m=Math.max(1,...A.map(a=>Math.abs(a.pnl)));return A.map((a,i)=>`<div class="bar" style="--n:${i}"><p><span>${esc(a.name)} <small class="dim">${a.w} of ${a.n} won</small></span><b class="${cls(a.pnl)}">${money(a.pnl,1)}</b></p><i style="--w:${Math.max(1.5,Math.abs(a.pnl)/m*100)}%;background:var(--${cls(a.pnl)})"></i></div>`).join('')};
 function tradeList(){
-  const key=F+'|'+D.trades.length+'|'+D.trades[0]?.k;if(key===shownTrades)return;shownTrades=key;
-  $('#list').innerHTML=D.trades.filter(t=>F===0||(F===1?t.p>0:t.p<0)).slice(0,300).map((t,i)=>row(t,Math.min(i,10))).join('')||'<p class="note">Nothing here yet.</p>';
+  const key=srcNow()+F+'|'+W.trades.length+'|'+W.trades[0]?.k;if(key===shownTrades)return;shownTrades=key;
+  $('#list').innerHTML=W.trades.filter(t=>F===0||(F===1?t.p>0:t.p<0)).slice(0,300).map((t,i)=>row(t,Math.min(i,10))).join('')||'<p class="note">Nothing here yet.</p>';
 }
 
 /* ---------- radar: one dot per market. Green = profit, red = loss, bigger = more money ---------- */
@@ -272,7 +293,7 @@ function radar(t){
     }
     hits=[];
     for(const b of blips){
-      const open=D?.pos.some(p=>p.s===b.name),x=X+Math.cos(b.a)*M*b.r,y=Y+Math.sin(b.a)*M*b.r-4,ago=calm?0:((sw-b.a)%6.2832+6.2832)%6.2832,l=open?1:Math.max(.5,1-ago/4),c=b.pnl>=0?'53,224,161':'255,92,108',z=4+Math.min(6,Math.abs(b.pnl)/14);
+      const open=W?.pos.some(p=>p.s===b.name),x=X+Math.cos(b.a)*M*b.r,y=Y+Math.sin(b.a)*M*b.r-4,ago=calm?0:((sw-b.a)%6.2832+6.2832)%6.2832,l=open?1:Math.max(.5,1-ago/4),c=b.pnl>=0?'53,224,161':'255,92,108',z=4+Math.min(6,Math.abs(b.pnl)/14);
       g.fillStyle=`rgba(${c},${l*.22})`;g.beginPath();g.arc(x,y,z+7*l+(open&&!calm?4*Math.sin(t/260)+4:0),0,7);g.fill();
       g.fillStyle=`rgba(${c},${l})`;g.beginPath();g.arc(x,y,z,0,7);g.fill();
       g.fillStyle=`rgba(234,243,244,${.35+l*.65})`;g.font='600 11px -apple-system,"Segoe UI",sans-serif';g.textAlign='center';g.fillText(b.name,x,y+z+13);
@@ -290,11 +311,11 @@ async function openKey(k){
   if(k==='home'){closeSheet();go('home');return}
   const id=k.slice(2);
   if(k[0]==='s'){const s=D.sigs.find(s=>s.id===id);if(s){let w;try{w=(await barsFile('bsig'))[id]}catch{}show(sigT(s,w))}}
-  else{const t=D.trades.find(t=>t.k===id);if(t){let w;try{if(t.m)w=(await barsFile('b'+t.m.replace('-','')))[id]}catch{}show({...t,...(w||{}),d:t.d,c:t.c})}}
+  else{const t=allTrades(D).find(t=>t.k===id);if(t){let w;try{if(t.m)w=(await barsFile('b'+t.m.replace('-','')))[id]}catch{}show({...t,...(w||{}),d:t.d,c:t.c})}}
 }
 function show(T){
   const s=T.sig,open=!!s&&s.r==null;
-  const sh=sheet(`<div class="top"><button class="x" aria-label="Close">\u2715</button><span class="dim">${s?esc(s.src)+' signal':'Trade'}${T.b?' \u00B7 '+esc(T.tf):''}</span><span style="width:44px"></span></div>
+  const sh=sheet(`<div class="top"><button class="x" aria-label="Close">\u2715</button><span class="dim">${s?esc(s.src)+' signal':T.src==='ct'?'cTrader trade':'Trade'}${T.b?' \u00B7 '+esc(T.tf):''}</span><span style="width:44px"></span></div>
   <h1 style="margin-bottom:4px">${esc(T.s)}</h1><span class="tag ${T.d>0?'b':'s'}">${s?esc(s.name):T.d>0?'BUY':'SELL'}</span><span class="dim">${when(T.t0)}</span><div class="big" id="pn">&nbsp;</div>
   ${T.b?'<canvas class="cv" id="rc"></canvas>':'<p class="note" style="margin:10px 0">No candles for this one, so there is no replay.</p>'}${s?rules(s):''}
   <div class="kv"><div><small>Entry</small><b>${px(T.s,T.o)}</b></div><div><small>${s?'Stop':'Exit'}</small><b>${px(T.s,s?T.sl:T.c)}</b></div><div><small>${s?'Target':'Size'}</small><b>${s?px(T.s,T.tp):T.v+' lot'}</b></div><div><small>${open?'Status':'Closed'}</small><b>${open?'Open now':when(T.t1)}</b></div></div>
@@ -321,7 +342,7 @@ document.addEventListener('click',e=>{const a=e.target.closest('[data-t]'),b=e.t
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
 $('#radarBox').onclick=e=>{
   const q=$('#radar').getBoundingClientRect(),x=e.clientX-q.left,y=e.clientY-q.top,m=hits.map(h=>[Math.hypot(h[0]-x,h[1]-y),h[2]]).sort((a,b)=>a[0]-b[0])[0];
-  if(m&&m[0]<34){const t=D.trades.find(t=>t.s===m[1]&&t.m)||D.trades.find(t=>t.s===m[1]);if(t)openKey('t:'+t.k)}
+  if(m&&m[0]<34){const t=W.trades.find(t=>t.s===m[1]&&t.m)||W.trades.find(t=>t.s===m[1]);if(t)openKey('t:'+t.k)}
 };
 
 /* ---------- notifications ---------- */
@@ -359,7 +380,7 @@ function settings(){
   :iOS&&!standalone?'<p class="dim">First add this app to your Home Screen. Notifications work only in the installed app.</p><button class="btn" id="how">Show me how</button>'
   :canPush()?'<button class="btn" id="on2">Turn on notifications</button>':'<p class="dim">This browser cannot receive notifications.</p>'}
   <h2>Private code</h2><p class="dim">This code opens your data. Do not share it.</p><button class="btn g" id="cp">Copy my code</button>
-  <p class="note">${D?'Last data: '+when(D.at)+'. ':''}App version ${VERSION}.<br>Your PC and MT5 must be on to get new data.</p>`);
+  <p class="note">${D?'Last data: '+when(D.at)+'. ':''}App version ${VERSION}.<br>Your PC, MT5 and the cTrader robot must be on to get new data.</p>`);
   document.querySelectorAll('#sheet .sw input').forEach(i=>i.onchange=()=>{const q=store.get('prefs',{});q[i.dataset.k]=i.checked;store.set('prefs',q);subscribe().then(()=>toast('<span class="m"><b>Saved</b></span>',null,1800)).catch(()=>toast('<span class="m"><b>Not saved</b><br><small>Check the internet and try again.</small></span>'))});
   if($('#try'))$('#try').onclick=()=>tell({type:'test',id:store.get('sid')}).then(()=>toast('<span class="m"><b>Asked your PC</b><br><small>The test comes in a few seconds.</small></span>')).catch(()=>toast('<span class="m"><b>Could not reach your PC</b></span>'));
   if($('#on2'))$('#on2').onclick=e=>turnOn(e.target).then(settings);
