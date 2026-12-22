@@ -22,10 +22,15 @@ const sopSig=s=>sopBox(isRy(s)?s.zone:s.mask<0?'':'SD',{d:s.dir,mask:s.mask,live
 const sopAlert=(a,I)=>sopBox(a.type==='touch'?'TOUCH':I.zone?'BREAKZONE':I.tag==='RETEST'?'RETEST':I.tag==='TARGET 1'?'T1':'BREAKCH',{d:I.side});
 /* "get ready" cards open too */
 async function openReady(id){
-  const r=(D.ready||[]).find(r=>r.id===id);if(!r)return;const R=isRy(r),e=R?r.entry:null;
+  const r=(D.ready||[]).find(r=>r.id===id)||tapEv['r:'+id];if(!r)return false;
+  const over=r.end<Date.now()/1000,sg=D.sigs.find(s=>(s.src==='Royce')===isRy(r)&&s.sym===r.sym&&s.tf===r.tf&&s.dir===r.dir&&(!isRy(r)||s.zone===r.name)&&s.t0>=r.t0-r.ps&&s.t0<=r.end+r.ps);
+  if(sg)return openKey('s:'+sg.id);              // the signal came: that is the page to see
+  const R=isRy(r),e=R?r.entry:null;
   let w;if(R)try{w=(await barsFile('bsig'))[id]}catch{}
-  sheet(`<div class="top"><button class="x" aria-label="Close">\u2715</button><span class="dim">Get ready \u00B7 ${esc(r.tf)}</span><span style="width:44px"></span></div>${R?`<div class="ryh" style="margin:14px 0">${ryHead(r.name,r.dir)}</div>`:''}<h1 style="margin-bottom:4px">${esc(r.sym)}</h1><span class="tag ${r.dir>0?'b':'s'}">${r.dir>0?'BUY soon?':'SELL soon?'}</span><span class="dim">until ${when(R?r.end:r.close).split(' ').pop()}</span>
-  ${w?'<canvas class="cv" id="rc"></canvas>':''}<div class="kv"><div><small>${R?(r.dir>0?'Buy only at':'Sell only at'):'Level'}</small><b>${R?px(r.sym,e):px(r.sym,r.lo)+' \u2013 '+px(r.sym,r.hi)}</b></div><div><small>Stop${R?'':' near'}</small><b>${px(r.sym,r.stop)}</b></div>${R?`<div><small>Target</small><b>${px(r.sym,r.target)}</b></div><div><small>Status</small><b>No trade yet</b></div>`:''}</div>${sopBox(R?r.name:'SD',{d:r.dir,wait:true,live:true,mask:null})}<p class="note">There is no signal yet. Trading is risky.</p>`);
+  sheet(`<div class="top"><button class="x" aria-label="Close">\u2715</button><span class="dim">Get ready \u00B7 ${esc(r.tf)}</span><span style="width:44px"></span></div>${R?`<div class="ryh" style="margin:14px 0">${ryHead(r.name,r.dir)}</div>`:''}<h1 style="margin-bottom:4px">${esc(r.sym)}</h1><span class="tag ${r.dir>0?'b':'s'}">${over?'Time is over':r.dir>0?'BUY soon?':'SELL soon?'}</span><span class="dim">${over?'it was open until':'until'} ${when(R?r.end:r.close).split(' ').pop()}</span>
+  ${w?'<canvas class="cv" id="rc"></canvas>':R?'':WAITC}<div class="kv"><div><small>${R?(r.dir>0?'Buy only at':'Sell only at'):'Level'}</small><b>${R?px(r.sym,e):px(r.sym,r.lo)+' \u2013 '+px(r.sym,r.hi)}</b></div><div><small>Stop${R?'':' near'}</small><b>${px(r.sym,r.stop)}</b></div>${R?`<div><small>Target</small><b>${px(r.sym,r.target)}</b></div><div><small>Status</small><b>No trade yet</b></div>`:''}</div>${sopBox(R?r.name:'SD',{d:r.dir,wait:true,live:!over,mask:null})}<p class="note">${over?'No signal came from this one. Do not enter it now.':'There is no signal yet.'} Trading is risky.</p>`);
   if(w)requestAnimationFrame(()=>$('#rc')&&chart($('#rc'),{s:r.sym,d:r.dir,o:r.entry,sl:r.stop,tp:r.target,c:null,...w,j:null},1e9,230));
+  if(!R){const draw=()=>{if(!look?.b)return;const q=D.q?.[r.sym]??look.b.at(-1)[3];snrChart(showC(),{al:{zone:[r.lo,r.hi],side:r.dir,lines:[]},s:r.sym,o:q,b:withPrice(look.b,q),i:look.b.length-1,j:null},1e9,240)};pageTick=draw;askLook('r:'+id,r.sym,r.tf,draw)}
+  return true;
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-sop]');if(b)openReady(b.dataset.sop)});

@@ -1,6 +1,6 @@
 /* SD Radar phone app. Data is encrypted: it opens only with the private code saved on this phone. */
 'use strict';
-const VERSION='2.0';
+const VERSION='2.1';
 const $=(q,r=document)=>r.querySelector(q),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const standalone=matchMedia('(display-mode:standalone)').matches||navigator.standalone===true;
@@ -53,6 +53,7 @@ const Live={ws:null,ok:false,n:0,heard:0,since:0,want:false,
 let answer=null;
 async function onLive(m){
   Live.heard=Date.now();queueMicrotask(()=>tradeMessage(m));
+  if(m.look)gotLook(m.look);
   if(m.ok&&answer){answer(m.ok);answer=null}
   if(!D)return;
   if(m.ev){const old=structuredClone(D);const e={ev:m.ev,kind:m.kind,t:m.at};heard.push(e);if(heard.length>30)heard.shift();add(e);render(old,false);setTimeout(()=>load(),6000);return}
@@ -202,7 +203,7 @@ function status(){
 const shownBal=()=>W.pos.length?W.acc.equity:W.acc.balance;
 // new prices: move the numbers and markers without drawing the lists again
 function liveNumbers(before){
-  status();alertPrices();liveSheet();nextPage();$('#balName').textContent=W.pos.length?'Equity':'Balance';
+  status();alertPrices();liveSheet();nextPage();pageTick?.();$('#balName').textContent=W.pos.length?'Equity':'Balance';
   if(before!==shownBal())count($('#bal'),shownBal(),v=>money(v),600,before);
   const key=openKeyList();if(key!==shownOpen){openBox();return}
   const set=(el,o,sl,tp,c,d)=>{const m=$('.meter b',el);if(m&&sl&&tp){m.style.left=Math.max(0,Math.min(100,(c-sl)/(tp-sl)*100))+'%';m.className=(c-o)*d>=0?'g':'r'}};
@@ -276,7 +277,7 @@ function render(old,first){
     else if(t)toast(`${arrow(t.d)}<span class="m"><b>${esc(t.s)} closed ${money(t.p,1)}</b><br><small>Tap to watch the replay.</small></span>`,()=>openKey('t:'+t.k));
     else if(n&&old.alerts)toast(`<span class="dir b">\u26A1</span><span class="m"><b>${esc(n.sym)} \u00B7 ${esc(n.tf)}</b><br><small>${esc(n.text)}</small></span>`,()=>openKey('a:'+n.id));
   }
-  noteCard();readyCards();liveSheet();coachDraw();
+  noteCard();readyCards();liveSheet();coachDraw();pageTick?.();
 }
 // "get ready" cards with a countdown to the candle close
 let readyKey='';
@@ -333,18 +334,24 @@ function radar(t){
 
 /* ---------- replay sheet ---------- */
 let shown=null;       // the signal or trade on the open page
-function sheet(html){shown=null;const s=$('#sheet');s.innerHTML=html;s.classList.add('on');s.scrollTop=0;$('.x',s).onclick=closeSheet;return s}
-function closeSheet(){cancelAnimationFrame(raf);shown=null;$('#sheet').classList.remove('on');setTimeout(newer,600)}
-async function openKey(k){
-  if(!D||!k)return;
-  if(k==='home'){closeSheet();go('home');return}
-  if(k==='ry'){closeSheet();go('signals');kinds(0);return}
-  if(k==='alerts'){closeSheet();go('signals');kinds(1);return}
-  if(k==='next'){closeSheet();go('signals');kinds(2);return}
+function sheet(html){shown=null;pageTick=null;look=null;const s=$('#sheet');s.innerHTML=html;s.classList.add('on');s.scrollTop=0;$('.x',s).onclick=closeSheet;return s}
+function closeSheet(){cancelAnimationFrame(raf);shown=null;pageTick=null;look=null;$('#sheet').classList.remove('on');setTimeout(newer,600)}
+const TABS={s:'signals',r:'signals',l:'signals',a:'signals',t:'trades',p:'home'};
+async function openKey(k,tap){       // true = the page is open. tap: it comes from a notification
+  if(!D||!k)return false;
+  if(tap&&k[1]===':'){go(TABS[k[0]]||'home');if(k[0]==='a')kinds(1);else if(k[0]==='l')kinds(2);else if(k[0]!=='t'&&k[0]!=='p')kinds(0)}
+  if(k==='home'){closeSheet();go('home');return true}
+  if(k==='ry'){closeSheet();go('signals');kinds(0);return true}
+  if(k==='alerts'){closeSheet();go('signals');kinds(1);return true}
+  if(k==='next'){closeSheet();go('signals');kinds(2);return true}
   const id=k.slice(2);
-  if(k[0]==='a'){openAlert(id);return}
-  if(k[0]==='s'){const s=D.sigs.find(s=>s.id===id);if(s){let w;try{w=(await barsFile('bsig'))[id]}catch{}show(sigT(s,w))}}
-  else{const t=allTrades(D).find(t=>t.k===id);if(t){let w;try{if(t.m)w=(await barsFile('b'+t.m.replace('-','')))[id]}catch{}show({...t,...(w||{}),m0:t.m,m:w?.m,d:t.d,c:t.c})}}
+  if(k[0]==='p')return openPos(id);
+  if(k[0]==='l')return openLevel(id);
+  if(k[0]==='r')return openReady(id);
+  if(k[0]==='a'){if(tap&&!(D.alerts||[]).some(a=>a.id===id)){if(!tapEv[k])return false;addAlert(tapEv[k])}await openAlert(id);return true}
+  if(k[0]==='s'){const s=D.sigs.find(s=>s.id===id);if(s){let w;try{w=(await barsFile('bsig'))[id]}catch{}show(sigT(s,w));return true}}
+  else{const t=allTrades(D).find(t=>t.k===id);if(t){let w;try{if(t.m)w=(await barsFile('b'+t.m.replace('-','')))[id]}catch{}show({...t,...(w||{}),m0:t.m,m:w?.m,d:t.d,c:t.c});return true}}
+  return false;
 }
 function show(T){
   const s=T.sig,open=!!s&&s.r==null,wait=!T.b&&(T.w||Date.now()/1000-(T.t1||T.t0)<900);
@@ -485,7 +492,7 @@ function liveSheet(){
 async function start(c){
   await useCode(c);
   const last=store.get('last');
-  if(last&&!D)try{D=await unseal(last);render(null,true);$('#splash').classList.add('off')}catch{}
+  if(last&&!D)try{D=await unseal(last);render(null,true);$('#splash').classList.add('off');tapped(new URLSearchParams(location.search).get('open'))}catch{}
   const ok=await load(!D);
   if(!ok&&!$('#gate').classList.contains('on'))askCode('No data yet. Check the internet, then try again.');
   setTimeout(()=>$('#splash').classList.add('off'),calm?0:500);
@@ -494,16 +501,16 @@ async function start(c){
   if(begun)return;begun=true;
   requestAnimationFrame(radar);
   setInterval(()=>{if(document.hidden)return;newer();if(Live.ok&&Date.now()-Math.max(Live.heard,Live.since)>40000)Live.close();if(Live.ok)Live.send({type:'wake'}).catch(()=>{});else Live.open();status();if(Date.now()-lastLoad>(Date.now()-Live.heard<25000?120000:25000))load()},15000);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)awake();else Live.close()});
-  addEventListener('pageshow',e=>{if(e.persisted)awake()});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){tapped();awake()}else Live.close()});
+  addEventListener('pageshow',e=>{if(e.persisted){tapped();awake()}});
   addEventListener('online',()=>load());
   backWhere();newer();
-  const q=new URLSearchParams(location.search).get('open');if(q){history.replaceState(null,'',location.pathname+location.hash);openKey(q)}
+  const q=new URLSearchParams(location.search).get('open');if(q)history.replaceState(null,'',location.pathname+location.hash);tapped(q);addEventListener('focus',()=>tapped());
   if(!standalone&&!store.get('looked')){store.set('looked',1);if(iOS||/Android/.test(navigator.userAgent))guide()}
 }
 if('serviceWorker'in navigator){
   navigator.serviceWorker.register('sw.js').catch(()=>{});
-  navigator.serviceWorker.addEventListener('message',async e=>{if(e.data?.open)openKey(e.data.open);if(e.data?.event&&D){const old=structuredClone(D);await merge();render(old,false);setTimeout(()=>load(),5000)}});
+  navigator.serviceWorker.addEventListener('message',async e=>{if(e.data?.open)tapped(e.data.open);if(e.data?.event&&D){const old=structuredClone(D);await merge();render(old,false);setTimeout(()=>load(),5000)}});
 }
 navigator.clearAppBadge?.().catch(()=>{});
 addEventListener('DOMContentLoaded',()=>{const h=clean(decodeURIComponent(location.hash.slice(1))),c=h.length===24?h:store.get('code','');if(c)start(c);else askCode()});      // only when all parts of the app are loaded
