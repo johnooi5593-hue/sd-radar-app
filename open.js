@@ -60,7 +60,7 @@ function askLook(k,sym,tf,draw){
   const ask=()=>{if(look!==me||!$('#sheet').classList.contains('on'))return clearInterval(me.t);if(document.hidden)return;if(!me.busy&&(!me.b||Date.now()-me.at>30000)){me.busy=true;tell({type:'look',k,sym,tf}).catch(()=>{}).finally(()=>{me.busy=false})}};
   me.t=setInterval(ask,5000);ask();
 }
-function gotLook(m){if(look&&m.k===look.k){Object.assign(look,m,{at:Date.now()});look.draw()}}
+function gotLook(m){if(look&&m.k===look.k){Object.assign(look,m,{at:Date.now()});look.draw()}if(RL[m.k]&&m.b){RL[m.k].b=m.b;RL[m.k].at=Date.now();readyCards()}}
 // the newest candle moves with the live price
 const withPrice=(b,q)=>{if(q==null||!b?.length)return b;const L=b.at(-1);return[...b.slice(0,-1),[L[0],Math.max(L[1],q),Math.min(L[2],q),q]]};
 const topBar=t=>`<div class="top"><button class="x" aria-label="Close">\u2715</button><span class="dim">${t}</span><span style="width:44px"></span></div>`;

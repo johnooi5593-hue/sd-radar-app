@@ -1,6 +1,6 @@
 /* SD Radar phone app. Data is encrypted: it opens only with the private code saved on this phone. */
 'use strict';
-const VERSION='3.8';
+const VERSION='3.9';
 const $=(q,r=document)=>r.querySelector(q),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const standalone=matchMedia('(display-mode:standalone)').matches||navigator.standalone===true;
@@ -223,6 +223,7 @@ function openBox(){
   shownOpen=openKeyList();
   $('#openBox').innerHTML=W.pos.map(posRow).join('')||emptyBox('No open trades','Trades you place from the app, MT5 or cTrader show here live.','<button class="b2" data-new>Check a trade</button>');
   $('#sigOpen').innerHTML=D.sigs.filter(s=>s.r==null).map(sigRow).join('');
+  const M=mine();document.querySelectorAll('#sigs .r.hot').forEach(e=>{const my=!!M[e.dataset.s];if(e.classList.contains('mine')!==my){e.classList.toggle('mine',my);$('.c5 small',e).textContent=my?'you are in':'open now'}});
   counts();mark();
 }
 const pipsOf=t=>t.r!=null?rr(t.r):t.pips==null?'':(t.pips>0?'+':t.pips<0?'\u2212':'')+Math.abs(t.pips)+' pips';
@@ -240,9 +241,15 @@ const rules=s=>isRy(s)?rySteps(s.zone,s.dir):s.mask<0?`<p class="dim" style="mar
 const sigNow=s=>{const q=D.q?.[s.sym];return q==null?null:(q-s.entry)*s.dir/Math.abs(s.entry-s.stop)};
 const sigWhat=s=>isRy(s)?RYN[s.zone]:s.mask<0?'Royce':snr(s)?'SNR: '+s.zone:s.zone+' zone';
 const srcOf=x=>x.src==='Royce'?'<i class="src ry">Royce</i>':`<i class="src sd">${esc(x.src||'SD Radar')}</i>`;      // Royce gold, SD Radar teal
+let mineK='',mineM={};
+function mine(){        // signal id -> your open trade on it: same market and side, opened after the signal came (not more than 12 hours later)
+  const k=openKeyList();if(k===mineK)return mineM;mineK=k;mineM={};
+  for(const p of W.pos){let b=null;for(const s of D.sigs)if(s.r==null&&s.sym===p.s&&s.dir===p.d&&s.t0<=p.t0+180&&p.t0-s.t0<43200&&(!b||s.t0>b.t0))b=s;if(b)mineM[b.id]=p.k}
+  return mineM;
+}
 function sigRow(s){
-  const open=s.r==null,v=open?sigNow(s):s.r,w=`${esc(sigWhat(s))} \u00B7 ${esc(s.tf)}`;
-  return R({k:'s:'+s.id,a:` data-s="${esc(s.id)}"`,c:(open?'hot':'')+(s.src==='Royce'?' ry':''),tag:tagOf(s.dir,esc(s.name)),t:esc(s.sym),sub:w,ph:`${srcOf(s)} \u00B7 ${w} \u00B7 ${when(s.t0)}`,c3:open&&D.q?.[s.sym]!=null?meter(s.entry,s.stop,s.target,D.q[s.sym],s.dir):`<span class="m">${srcOf(s)}</span>`,at:when(s.t0),res:v==null?'Open':rr(v),rc:v==null?'amber':cls(v),note:open?'open now':isRy(s)?(s.r===1?'target hit':s.r===-1?'stop hit':'closed by time'):s.old?'example':''});
+  const open=s.r==null,my=open&&mine()[s.id],v=open?sigNow(s):s.r,w=`${esc(sigWhat(s))} \u00B7 ${esc(s.tf)}`;
+  return R({k:'s:'+s.id,a:` data-s="${esc(s.id)}"`,c:(open?'hot':'')+(s.src==='Royce'?' ry':'')+(my?' mine':''),tag:tagOf(s.dir,esc(s.name)),t:esc(s.sym),sub:w,ph:`${srcOf(s)} \u00B7 ${w} \u00B7 ${when(s.t0)}`,c3:open&&D.q?.[s.sym]!=null?meter(s.entry,s.stop,s.target,D.q[s.sym],s.dir):`<span class="m">${srcOf(s)}</span>`,at:when(s.t0),res:v==null?'Open':rr(v),rc:v==null?'amber':cls(v),note:open?(my?'you are in':'open now'):isRy(s)?(s.r===1?'target hit':s.r===-1?'stop hit':'closed by time'):s.old?'example':''});
 }
 const readyRow=r=>{const ry=isRy(r),src=ry?'Royce':esc(r.src||'SD Radar'),w=`${r.dir>0?'Buy':'Sell'} soon? \u00B7 ${esc(ry?RYN[r.name]:r.name)} \u00B7 ${esc(r.tf)}`;
   return R({c:'hot'+(ry?' ry':''),k:'r:'+r.id,a:` data-r="${esc(r.id)}"`,tag:'<span class="tag rdy">Ready</span>',t:esc(r.sym),sub:w,ph:`${srcOf(r)} \u00B7 ${w}`,c3:`<span class="m">${srcOf(r)}</span>`,at:ry?'at '+px(r.sym,r.entry):px(r.sym,r.lo)+' \u2013 '+px(r.sym,r.hi),res:'<span class="cd">\u2013</span>',rc:'amber',note:ry?'left':'to close'})};
@@ -275,7 +282,7 @@ function render(old,first){
   }
   tradeList();
   alertCards();
-  const key=JSON.stringify([D.sigs,D.ver?.bsig,sf()]);
+  const key=JSON.stringify([D.sigs,D.ver?.bsig,sf(),mine()]);
   if(key!==shownSigs){
     shownSigs=key;
     document.querySelectorAll('#sf button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===sf()));
@@ -292,12 +299,31 @@ function render(old,first){
   }
   noteCard();readyCards();liveSheet();coachDraw();marketsPage();pageTick?.();counts();if(fresh||!old?.bt!==!D.bt)btPage();mark();queueAuto();
 }
+// "get ready": the chart shows at once on the home page, with the level and the stop. The candles come live from the PC.
+const RL={};
+const readyView=r=>{const ry=isRy(r),v=(t,x)=>`<span>${t}<b>${x}</b></span>`;return`<button class="rdv" data-key="r:${esc(r.id)}" data-rv="${esc(r.id)}" aria-label="Chart of ${esc(r.sym)}"><span class="sk rdw"></span><canvas class="cv" hidden></canvas><span class="rdk">${ry?v(r.dir>0?'Buy only at':'Sell only at',px(r.sym,r.entry))+v('Stop',px(r.sym,r.stop))+v('Target',px(r.sym,r.target)):v('Level',px(r.sym,r.lo)+' \u2013 '+px(r.sym,r.hi))+v('Stop near',px(r.sym,r.stop))}</span></button>`};
+function readyAsk(L){
+  for(const k in RL)if(!L.some(r=>'rc:'+r.id===k))delete RL[k];
+  if(document.hidden||$('#app').dataset.page!=='home')return;
+  for(const r of L){const k='rc:'+r.id,e=RL[k]||(RL[k]={b:null,at:0,ask:0,first:Date.now()});
+    if(Date.now()-e.at>30000&&Date.now()-e.ask>6000){e.ask=Date.now();tell({type:'look',k,sym:r.sym,tf:r.tf}).catch(()=>{})}}
+}
+function readyDraw(L){
+  if($('#app').dataset.page!=='home')return;
+  for(const r of L){
+    const e=RL['rc:'+r.id],el=$(`#readyBox [data-rv="${CSS.escape(r.id)}"]`);if(!e||!el)continue;const cv=$('canvas',el),w=$('.rdw',el);
+    if(!e.b){if(w&&Date.now()-e.first>15000)w.remove();continue}
+    const q=D.q?.[r.sym]??e.b.at(-1)[3],sg=q+'|'+e.at+'|'+el.clientWidth;if(el._sg===sg||!el.clientWidth)continue;el._sg=sg;
+    w?.remove();cv.hidden=false;const b=withPrice(e.b,q),i=b.length-1;
+    chart(cv,isRy(r)?{s:r.sym,d:r.dir,o:r.entry,sl:r.stop,tp:r.target,c:null,b,i,j:null}:{al:{zone:[r.lo,r.hi],side:r.dir,lines:[]},s:r.sym,o:q,b,i,j:null},1e9,170);
+  }
+}
 // "get ready" rows with a countdown to the candle close
 let readyKey='';
 function readyCards(){
   const now=Date.now()/1000,L=(D?.ready||[]).filter(r=>r.end>now),key=L.map(r=>r.id).join();
-  if(key!==readyKey){readyKey=key;$('#readyBox').innerHTML=L.map(readyRow).join('');counts();mark()}
-  ryWaiting(L);
+  if(key!==readyKey){readyKey=key;$('#readyBox').innerHTML=L.map((r,i)=>readyRow(r)+(i<6?readyView(r):'')).join('');counts();mark()}
+  ryWaiting(L);readyAsk(L.slice(0,6));readyDraw(L.slice(0,6));
   for(const r of L){
     const el=$(`#readyBox [data-r="${CSS.escape(r.id)}"]`);if(!el)continue;let c=r.close;if(isRy(r))c=r.end;while(c<now&&r.ps>0)c+=r.ps;const s=Math.max(0,Math.round(c-now));
     $('.cd',el).textContent=s>=3600?Math.floor(s/3600)+'h '+two(Math.floor(s%3600/60)):Math.floor(s/60)+':'+two(s%60);
