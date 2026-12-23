@@ -1,6 +1,6 @@
 /* SD Radar phone app. Data is encrypted: it opens only with the private code saved on this phone. */
 'use strict';
-const VERSION='4.1';
+const VERSION='4.2';
 const $=(q,r=document)=>r.querySelector(q),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const standalone=matchMedia('(display-mode:standalone)').matches||navigator.standalone===true;
@@ -216,16 +216,17 @@ function liveNumbers(before){
   const key=openKeyList();if(key!==shownOpen){openBox();return}
   const set=(el,o,sl,tp,c,d)=>{const m=$('.meter b',el);if(m&&sl&&tp){m.style.left=Math.max(0,Math.min(100,(c-sl)/(tp-sl)*100))+'%';m.className=(c-o)*d>=0?'mg':'mr'}};
   for(const p of W.pos){const el=$(`#openBox [data-p="${CSS.escape(p.k)}"]`);if(!el)continue;const q=$('.c5',el);q.firstChild.className=cls(p.p);q.firstChild.textContent=money(p.p,1);q.lastChild.textContent=posR(p)!=null?rr(posR(p)):'';set(el,p.o,p.sl0||p.sl,p.tp,p.c,p.d)}
+  inBar();
   for(const s of D.sigs)if(s.r==null&&sigNow(s)!=null)document.querySelectorAll(`[data-s="${CSS.escape(s.id)}"]`).forEach(el=>{const v=sigNow(s),q=$('.c5 b',el);if(q){q.className=cls(v);q.textContent=rr(v)}set(el,s.entry,s.stop,s.target,D.q[s.sym],s.dir)});
 }
 let shownOpen='';
 const openKeyList=()=>JSON.stringify([srcNow(),W.pos.map(p=>[p.k,p.sl,p.tp]),D.sigs.filter(s=>s.r==null).map(s=>[s.id,D.q?.[s.sym]!=null])]);
 function openBox(){
   shownOpen=openKeyList();
-  $('#openBox').innerHTML=W.pos.map((p,i)=>i<6?`<div class="rdc">${posRow(p)}${posView(p)}</div>`:posRow(p)).join('')||emptyBox('No open trades','Trades you place from the app, MT5 or cTrader show here live.','<button class="b2" data-new>Check a trade</button>');
+  $('#openBox').innerHTML=W.pos.map((p,i)=>i<6?`<div class="rdc">${posHead(p)}${posRow(p)}${posView(p)}</div>`:posRow(p)).join('')||emptyBox('No open trades','Trades you place from the app, MT5 or cTrader show here live.','<button class="b2" data-new>Check a trade</button>');
   $('#sigOpen').innerHTML=D.sigs.filter(s=>s.r==null).map((s,i)=>i<6?`<div class="rdc">${sigRow(s)}${sigView(s)}</div>`:sigRow(s)).join('');
   const M=mine();document.querySelectorAll('#sigs .r.hot').forEach(e=>{const my=!!M[e.dataset.s];if(e.classList.contains('mine')!==my){e.classList.toggle('mine',my);$('.c5 small',e).textContent=my?'you are in':'open now'}});
-  counts();mark();posCards();sigCards();
+  counts();mark();posCards();sigCards();inBar();$('#nP').classList.toggle('on',W.pos.length>0);
 }
 const pipsOf=t=>t.r!=null?rr(t.r):t.pips==null?'':(t.pips>0?'+':t.pips<0?'\u2212':'')+Math.abs(t.pips)+' pips';
 const row=t=>{const s=`${t.d>0?'Buy':'Sell'} ${t.v}`;return R({k:'t:'+t.k,tag:tagOf(t.d),t:esc(t.s),sub:s,ph:`${s} \u00B7 ${accOf(t)} \u00B7 ${when(t.t1)}`,c3:`<span class="m">${accOf(t)}</span>`,at:when(t.t1),res:money(t.p,1),rc:cls(t.p),note:pipsOf(t)})};
@@ -234,6 +235,16 @@ function meter(o,sl,tp,c,d){       // where the price is now between stop and ta
   if(!sl||!tp)return'';const k=v=>Math.max(0,Math.min(100,(v-sl)/(tp-sl)*100));
   return`<span class="meter" role="img" aria-label="Price between stop and target"><u class="lo" style="left:0;width:${k(o)}%"></u><u class="hi" style="left:${k(o)}%;right:0"></u><i style="left:${k(o)}%"></i><b style="left:${k(c)}%" class="${(c-o)*d>=0?'mg':'mr'}"></b></span>`;
 }
+// open trades must be seen at once: a blue bar at the top of the home page and a band on each trade card
+const posHead=p=>`<div class="oph"><span class="inp">In trade</span><span class="m">${accOf(p)}${p.t0?' \u00B7 since '+when(p.t0):''}</span></div>`;
+function inBar(){
+  const el=$('#inHome');if(!el||!W)return;const L=W.pos,n=L.length;el.hidden=!n;if(!n){el._k='';return}
+  const one=n===1?L[0]:null,k=one?'1:'+one.k+one.v:'n:'+n,sum=L.reduce((a,p)=>a+(+p.p||0),0);
+  if(el._k!==k){el._k=k;el.innerHTML=`<span class="inp">In trade</span><span class="w">${one?`${esc(one.s)} \u00B7 ${one.d>0?'Buy':'Sell'} ${one.v}`:n+' open trades'}</span><b class="num"></b><span class="go" aria-hidden="true">\u203A</span>`;
+    if(one)el.dataset.key='p:'+one.k;else delete el.dataset.key;el.setAttribute('aria-label',one?'Open trade '+one.s:n+' open trades')}
+  const b=$('b',el);b.className='num '+cls(sum);b.textContent=money(sum,1);
+}
+document.addEventListener('click',e=>{const b=e.target.closest('#inHome');if(b&&!b.dataset.key)$('#openBox').closest('.sec').scrollIntoView({behavior:'smooth',block:'start'})});
 const posRow=p=>{const s=`${p.d>0?'Buy':'Sell'} ${p.v} at ${px(p.s,p.o)}`,m=meter(p.o,p.sl0||p.sl,p.tp,p.c,p.d);return R({c:'pos',k:'p:'+p.k,a:` data-p="${esc(p.k)}"`,tag:tagOf(p.d),t:esc(p.s),sub:s,ph:`${s} \u00B7 ${accOf(p)}`,c3:m||`<span class="m">${accOf(p)}</span>`,at:accOf(p),res:money(p.p,1),rc:cls(p.p),note:posR(p)!=null?rr(posR(p)):''})};
 const bits=m=>[0,1,2,3,4,5].filter(i=>m>>i&1).length,pct=s=>Math.round(bits(s.mask)/6*100);
 const snr=s=>/Support|Resistance|KEY|MAJOR|MINOR/i.test(s.zone);

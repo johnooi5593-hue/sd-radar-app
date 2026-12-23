@@ -551,3 +551,35 @@ canvas.cv,#tc{width:100%;display:block;margin:12px 0 8px;border:1px solid var(--
 @keyframes epg{0%,100%{box-shadow:0 0 6px 1px color-mix(in srgb,currentColor 55%,transparent)}50%{box-shadow:0 0 16px 5px color-mix(in srgb,currentColor 75%,transparent)}}
 @keyframes epr{0%{transform:scale(.5);opacity:.9}100%{transform:scale(3.2);opacity:0}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+/* open trades are seen at once: a blue bar on top of the home page, a bright framed card for each trade */
+.inp{display:inline-flex;align-items:center;gap:6px;flex:none;padding:3px 9px 3px 8px;border-radius:999px;background:var(--open);color:#06122a;font:700 10.5px/1.35 var(--sans);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+.inp::before{content:'';width:6px;height:6px;border-radius:50%;background:#06122a;animation:beat 1.4s ease-in-out infinite}
+@keyframes opg{0%,100%{box-shadow:0 0 0 3px color-mix(in srgb,var(--open) 16%,transparent),0 0 22px color-mix(in srgb,var(--open) 26%,transparent)}50%{box-shadow:0 0 0 3px color-mix(in srgb,var(--open) 7%,transparent),0 0 9px color-mix(in srgb,var(--open) 10%,transparent)}}
+.inb{display:flex;align-items:center;gap:10px;width:100%;margin:12px 0 6px;padding:11px 12px;border:2px solid var(--open);border-radius:10px;background:color-mix(in srgb,var(--open) 16%,var(--bg));text-align:left;cursor:pointer;animation:opg 2.4s ease-in-out infinite}
+.inb:hover{background:color-mix(in srgb,var(--open) 22%,var(--bg))}
+.inb .w{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:14px;color:var(--tx)}
+.inb b{font-size:15px;font-weight:600;white-space:nowrap}
+.inb .go{color:var(--open);font-size:18px;line-height:1}
+#openBox .rdc{margin:4px 0 16px;border:2px solid var(--open);border-radius:10px;background:color-mix(in srgb,var(--open) 8%,var(--bg));overflow:hidden;animation:opg 2.4s ease-in-out infinite}
+.oph{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;background:color-mix(in srgb,var(--open) 24%,transparent);font-size:11.5px}
+.oph .m{color:var(--tx);opacity:.82;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#openBox .rdc .r{width:100%;margin:0;border-radius:0;padding-left:10px;padding-right:10px}
+#openBox .rdc .r.pos{background:none}
+#openBox .rdc .r.pos:hover{background:color-mix(in srgb,var(--open) 8%,transparent)}
+#openBox .rdc .r.pos.sel{background:color-mix(in srgb,var(--open) 16%,transparent)}
+#openBox .rdc .r.pos::before,#openBox .rdc .r.pos .c2 b::before{display:none}
+#openBox .rdc .rdv{border-bottom:0;margin:0;padding:0 10px 10px}
+#openBox .rdc .rdk{gap:4px 11px;font-size:12px}
+#openBox .rdc .rdk b{margin-left:5px}
+.r.pos .c5 b{font-size:16px;font-weight:600}
+#openBox>.r.pos{background:color-mix(in srgb,var(--open) 18%,transparent);box-shadow:inset 0 0 0 2px var(--open);margin-bottom:6px}
+#nP.on{background:var(--open);color:#06122a;font-weight:700}
+.sec:has(#nP.on)>h3{color:var(--open)}
+.r.mine{background:color-mix(in srgb,var(--open) 15%,transparent)}
+.r.mine:hover{background:color-mix(in srgb,var(--open) 20%,transparent)}
+.r.mine.sel{background:color-mix(in srgb,var(--open) 25%,transparent)}
+.r.mine .c5 small{margin-top:2px;padding:1px 7px;border-radius:999px;background:var(--open);color:#06122a;font-weight:700;font-size:10px;letter-spacing:.04em;text-transform:uppercase}
+#sigOpen .rdc:has(.r.mine){margin:4px 0 14px;border:2px solid var(--open);border-radius:10px;overflow:hidden}
+#sigOpen .rdc:has(.r.mine) .r{width:100%;margin:0;border-radius:0;padding-left:10px;padding-right:10px}
+#sigOpen .rdc:has(.r.mine) .rdv{border-bottom:0;margin:0;padding:0 10px 10px}
