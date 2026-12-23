@@ -1,5 +1,5 @@
 /* SD Radar: works offline and shows notifications. */
-const SHELL='sd-shell-3.1',FILES=['./','index.html','app.css','app.js','royce.js','snr.js','sop.js','trade.js','coach.js','open.js','markets.js','ui.js','config.js','manifest.webmanifest','icon-192.png','icon-512.png'];
+const SHELL='sd-shell-3.2',FILES=['./','index.html','app.css','app.js','royce.js','snr.js','sop.js','trade.js','coach.js','open.js','markets.js','ui.js','config.js','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(SHELL).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))))});
 self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('sd-shell')&&k!==SHELL)await caches.delete(k);await clients.claim()})()));
 self.addEventListener('fetch',e=>{

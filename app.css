@@ -379,7 +379,8 @@ canvas.cv,#tc{width:100%;display:block;margin:12px 0 8px;border:1px solid var(--
   #splash{inset:52px 0 0;padding:6px 22px}
   #side{display:flex;flex-direction:column;gap:2px;padding:12px 10px;border-right:1px solid var(--line);background:var(--s1);min-height:0;overflow-y:auto}
   .brand{display:flex;align-items:center;gap:8px;height:32px;padding:0 6px;margin-bottom:8px}
-  .brand svg{width:18px;height:18px;fill:none;stroke:var(--brand);stroke-width:1.6;stroke-linecap:round;flex:none}
+  .brand svg{width:18px;height:18px;fill:none;stroke:var(--tx);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  .brand svg .sup{stroke:var(--down);stroke-width:2.6}.brand svg .dem{stroke:var(--up);stroke-width:2.6}
   .brand b{font-weight:600;white-space:nowrap}
   .brand .live{margin:0 0 0 auto}
   .find{display:flex;align-items:center;gap:8px;height:30px;padding:0 8px;border:1px solid var(--line);border-radius:var(--rad);color:var(--dim);margin-bottom:8px;background:var(--bg)}
