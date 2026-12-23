@@ -528,4 +528,15 @@ canvas.cv,#tc{width:100%;display:block;margin:12px 0 8px;border:1px solid var(--
 .rdk{display:flex;flex-wrap:wrap;gap:4px 18px;padding:8px 2px 0;font-size:12.5px;color:var(--dim)}
 .rdk b{margin-left:8px;color:var(--tx);font-family:var(--mono);font-weight:500}
 @keyframes beat{50%{opacity:.3}}
+.rdc{min-width:0}
+@container main (min-width:760px){
+  #readyBox{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 26px;align-items:start}
+  #readyBox>.r{grid-column:1/-1}
+  .rdc .r{grid-template-columns:62px minmax(0,1fr) auto;min-height:46px;padding:5px 8px}
+  .rdc .r .c2{display:block}
+  .rdc .r .c3,.rdc .r .c4,.rdc .r .c2 .d{display:none}
+  .rdc .r .c2 .ph{display:block;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rdc .r .c5{display:grid;justify-items:end;gap:0}
+}
+@container main (min-width:1300px){#readyBox{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}

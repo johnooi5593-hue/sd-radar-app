@@ -1,6 +1,6 @@
 /* SD Radar phone app. Data is encrypted: it opens only with the private code saved on this phone. */
 'use strict';
-const VERSION='3.9';
+const VERSION='4.0';
 const $=(q,r=document)=>r.querySelector(q),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const standalone=matchMedia('(display-mode:standalone)').matches||navigator.standalone===true;
@@ -322,7 +322,7 @@ function readyDraw(L){
 let readyKey='';
 function readyCards(){
   const now=Date.now()/1000,L=(D?.ready||[]).filter(r=>r.end>now),key=L.map(r=>r.id).join();
-  if(key!==readyKey){readyKey=key;$('#readyBox').innerHTML=L.map((r,i)=>readyRow(r)+(i<6?readyView(r):'')).join('');counts();mark()}
+  if(key!==readyKey){readyKey=key;$('#readyBox').innerHTML=L.map((r,i)=>i<6?`<div class="rdc">${readyRow(r)}${readyView(r)}</div>`:readyRow(r)).join('');counts();mark()}
   ryWaiting(L);readyAsk(L.slice(0,6));readyDraw(L.slice(0,6));
   for(const r of L){
     const el=$(`#readyBox [data-r="${CSS.escape(r.id)}"]`);if(!el)continue;let c=r.close;if(isRy(r))c=r.end;while(c<now&&r.ps>0)c+=r.ps;const s=Math.max(0,Math.round(c-now));
