@@ -20,7 +20,7 @@ const ryGlyph=(z,d)=>`<svg class="gl" viewBox="0 0 100 100" aria-hidden="true">$
 const rySteps=(z,d,wait)=>`<div class="st">${RYS[z](d).map((t,i)=>`<div class="${wait&&i===2?'w':''}"><i>${i+1}</i>${esc(t)}</div>`).join('')}</div>`;
 const ryHead=(z,d,big,small,c)=>`<div class="hd">${ryGlyph(z,d)}<div><div class="by">ROYCE <span>SETUP</span></div><h3>${esc(RYN[z])}</h3></div>${big?`<div class="val"><b class="${c}">${big}</b><small>${small}</small></div>`:''}</div>`;
 /* a Royce setup that waits for its price: a row in Signals */
-const ryWait=r=>R({c:'hot',k:'r:'+r.id,tag:'<span class="tag rdy">Wait</span>',t:esc(r.sym),sub:`${esc(RYN[r.name])} \u00B7 ${r.dir>0?'buy':'sell'} only at ${px(r.sym,r.entry)} \u00B7 ${esc(r.tf)}`,ph:`${esc(RYN[r.name])} \u00B7 ${r.dir>0?'buy':'sell'} only at ${px(r.sym,r.entry)}`,c3:'<span class="m">Royce</span>',at:'until '+when(r.end).split(' ').pop(),res:px(r.sym,r.entry),rc:'amber',note:'no trade yet'});
+const ryWait=r=>R({c:'hot ry',k:'r:'+r.id,tag:'<span class="tag rdy">Wait</span>',t:esc(r.sym),sub:`${esc(RYN[r.name])} \u00B7 ${r.dir>0?'buy':'sell'} only at ${px(r.sym,r.entry)} \u00B7 ${esc(r.tf)}`,ph:`${srcOf(r)} \u00B7 ${esc(RYN[r.name])} \u00B7 ${r.dir>0?'buy':'sell'} only at ${px(r.sym,r.entry)}`,c3:`<span class="m">${srcOf(r)}</span>`,at:'until '+when(r.end).split(' ').pop(),res:px(r.sym,r.entry),rc:'amber',note:'no trade yet'});
 /* All / SD Radar / Royce */
 const sf=()=>store.get('sf',''),sfOk=s=>!sf()||(sf()==='ry')===(s.src==='Royce');
 let ryKey='';

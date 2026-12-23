@@ -1,6 +1,6 @@
 /* SD Radar phone app. Data is encrypted: it opens only with the private code saved on this phone. */
 'use strict';
-const VERSION='3.2';
+const VERSION='3.3';
 const $=(q,r=document)=>r.querySelector(q),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const standalone=matchMedia('(display-mode:standalone)').matches||navigator.standalone===true;
@@ -238,12 +238,13 @@ const RULES=s=>[snr(s)?`Fresh ${s.zone.toLowerCase()} (first visit)`:`Fresh ${s.
 const rules=s=>isRy(s)?rySteps(s.zone,s.dir):s.mask<0?`<p class="dim" style="margin-top:8px">Royce setup: ${esc(s.zone)}</p>`:`<div class="rules"><div class="ring"><svg viewBox="0 0 78 78"><circle cx="39" cy="39" r="32"/><circle class="v" data-p="${pct(s)}" cx="39" cy="39" r="32"/></svg><b>${bits(s.mask)}/6</b></div><ul>${RULES(s).map((q,i)=>`<li class="${s.mask>>i&1?'':'no'}">${esc(q)}</li>`).join('')}</ul></div>`;
 const sigNow=s=>{const q=D.q?.[s.sym];return q==null?null:(q-s.entry)*s.dir/Math.abs(s.entry-s.stop)};
 const sigWhat=s=>isRy(s)?RYN[s.zone]:s.mask<0?'Royce':snr(s)?'SNR: '+s.zone:s.zone+' zone';
+const srcOf=x=>x.src==='Royce'?'<i class="src ry">Royce</i>':`<i class="src sd">${esc(x.src||'SD Radar')}</i>`;      // Royce gold, SD Radar teal
 function sigRow(s){
   const open=s.r==null,v=open?sigNow(s):s.r,w=`${esc(sigWhat(s))} \u00B7 ${esc(s.tf)}`;
-  return R({k:'s:'+s.id,a:` data-s="${esc(s.id)}"`,c:open?'hot':'',tag:tagOf(s.dir,esc(s.name)),t:esc(s.sym),sub:w,ph:`${w} \u00B7 ${esc(s.src)} \u00B7 ${when(s.t0)}`,c3:open&&D.q?.[s.sym]!=null?meter(s.entry,s.stop,s.target,D.q[s.sym],s.dir):`<span class="m">${esc(s.src)}</span>`,at:when(s.t0),res:v==null?'Open':rr(v),rc:v==null?'amber':cls(v),note:open?'open now':isRy(s)?(s.r===1?'target hit':s.r===-1?'stop hit':'closed by time'):s.old?'example':''});
+  return R({k:'s:'+s.id,a:` data-s="${esc(s.id)}"`,c:(open?'hot':'')+(s.src==='Royce'?' ry':''),tag:tagOf(s.dir,esc(s.name)),t:esc(s.sym),sub:w,ph:`${srcOf(s)} \u00B7 ${w} \u00B7 ${when(s.t0)}`,c3:open&&D.q?.[s.sym]!=null?meter(s.entry,s.stop,s.target,D.q[s.sym],s.dir):`<span class="m">${srcOf(s)}</span>`,at:when(s.t0),res:v==null?'Open':rr(v),rc:v==null?'amber':cls(v),note:open?'open now':isRy(s)?(s.r===1?'target hit':s.r===-1?'stop hit':'closed by time'):s.old?'example':''});
 }
 const readyRow=r=>{const ry=isRy(r),src=ry?'Royce':esc(r.src||'SD Radar'),w=`${r.dir>0?'Buy':'Sell'} soon? \u00B7 ${esc(ry?RYN[r.name]:r.name)} \u00B7 ${esc(r.tf)}`;
-  return R({c:'hot',k:'r:'+r.id,a:` data-r="${esc(r.id)}"`,tag:'<span class="tag rdy">Ready</span>',t:esc(r.sym),sub:w,ph:`${w} \u00B7 ${src}`,c3:`<span class="m">${src}</span>`,at:ry?'at '+px(r.sym,r.entry):px(r.sym,r.lo)+' \u2013 '+px(r.sym,r.hi),res:'<span class="cd">\u2013</span>',rc:'amber',note:ry?'left':'to close'})};
+  return R({c:'hot'+(ry?' ry':''),k:'r:'+r.id,a:` data-r="${esc(r.id)}"`,tag:'<span class="tag rdy">Ready</span>',t:esc(r.sym),sub:w,ph:`${srcOf(r)} \u00B7 ${w}`,c3:`<span class="m">${srcOf(r)}</span>`,at:ry?'at '+px(r.sym,r.entry):px(r.sym,r.lo)+' \u2013 '+px(r.sym,r.hi),res:'<span class="cd">\u2013</span>',rc:'amber',note:ry?'left':'to close'})};
 const rings=el=>el.querySelectorAll('.ring .v').forEach(c=>{c.style.transition='none';c.style.strokeDashoffset=201;c.getBoundingClientRect();c.style.transition='';c.style.strokeDashoffset=201*(1-c.dataset.p/100)});
 const sigT=(s,w)=>({s:s.sym,d:s.dir,o:s.entry,sl:s.stop,tp:s.target,zlo:s.zlo,zhi:s.zhi,t0:s.t0,t1:s.t1,r:s.r,c:s.r==null?null:s.r<0?(s.r===-1?s.stop:s.entry+s.r*Math.abs(s.entry-s.stop)*s.dir):s.entry+s.r*Math.abs(s.entry-s.stop)*s.dir,...(w||{}),sig:s});
 async function drawSignals(){}        // the lists have no charts any more: a chart is drawn when a row is opened
