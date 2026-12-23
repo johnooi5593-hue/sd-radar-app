@@ -65,6 +65,11 @@ function dayStrip(){
   const day=new Date((x?.t||0)*1000).getDate()===new Date().getDate()&&x?.t-nowS()<86400;
   return`${ICO.clock}<span><b>${a}</b> ${b}</span><span class="dot"></span><span>${x?`<b class="amber">US news, big</b> ${(day?'':['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date(x.t*1000).getDay()]+' ')+hhmm(x.t)}`:N?.at&&nowS()-N.at<86400?'No big US news':'News not known'}</span>`;
 }
+function autoStrip(){      // Royce auto entry is switched on only in the PC window; here it is only shown
+  const a=D.trade?.auto;if(!a?.on)return'';
+  return a.stop?`<span><b class="amber">Royce auto entry stopped for today</b> ${a.loss} losing trades</span>`
+    :`<span><b class="amber">Royce auto entry ON</b> MT5, ${a.lot} lot</span><span class="dot"></span><span>today ${a.n} placed, ${a.loss} of ${a.losses} losses</span>`;
+}
 const pend=[];            // bells just tapped: shown at once, until the PC sends them back
 const mid=l=>(l.lo+l.hi)/2,same=(a,b,n)=>a.s===b.s&&Math.abs(mid(a)-mid(b))<(n||1e-9);
 const bells=()=>{let L=[...(co().bells||[])];for(const p of pend)if(Date.now()-p.at<20000){L=L.filter(b=>!same(b,p,p.n*.5));if(p.on)L.push(p)}return L};
@@ -80,7 +85,7 @@ const lvKey=l=>`${l.s}|${l.lo}|${l.hi}`,BELL='<svg viewBox="0 0 24 24"><path d="
 let lvShown=null;
 const awayShort=l=>l.k<=0?'There now':l.k<1?'< 1 candle':`${l.k<10?l.k.toFixed(1):Math.round(l.k)} candles`;
 function nextPage(){
-  if(!D||!W)return;const strip=dayStrip();put($('#dayHome'),strip);
+  if(!D||!W)return;const strip=dayStrip();put($('#dayHome'),strip);put($('#autoHome'),autoStrip());
   const L=chances();$('i',$('#kinds').children[2]).textContent=L.length;
   if(!$('#signals').classList.contains('on')||$('#next').hidden)return;
   put($('#dayNext'),strip);const key=L.map(l=>lvKey(l)+!!l.bell+l.up+(l.k<=0)).join();
