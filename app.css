@@ -94,7 +94,8 @@ button.ctx:hover b:first-of-type{text-decoration:underline}
 .r+.r,.dh+.r{box-shadow:0 -1px 0 var(--line)}
 .r:hover{background:var(--s1)}
 .r.sel{background:var(--s2);box-shadow:none}.r.sel+.r{box-shadow:none}
-.r.ry{position:relative}.r.ry::before{content:'';position:absolute;left:1px;top:9px;bottom:9px;width:3px;border-radius:2px;background:var(--gold)}
+.r.ry{position:relative;background:color-mix(in srgb,var(--gold) 10%,transparent)}.r.ry:hover{background:color-mix(in srgb,var(--gold) 15%,transparent)}.r.ry.sel{background:color-mix(in srgb,var(--gold) 20%,transparent)}
+.r.ry::before{content:'';position:absolute;left:1px;top:9px;bottom:9px;width:3px;border-radius:2px;background:var(--gold)}
 .src{font-style:normal;font-weight:600}.src.ry{color:var(--gold)}.src.sd{color:var(--brand)}
 .r .c1{min-width:0}
 .r .c2{min-width:0}
