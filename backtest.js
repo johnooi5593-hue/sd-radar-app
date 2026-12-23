@@ -7,7 +7,7 @@ const BTWHY={tp:'Target',sl:'Stop',ts:'Moved stop',hand:'By hand',end:'Session e
 const BTR={sig:'SD Radar signals',rej:'Zone rejections',touch:'Zone touch',royce:'Royce setups'};
 const BTRT={sig:'The BUY and SELL signals of your SD Radar: zone rejection, candle pattern and wick. Entry and stop as on the signal.',rej:'Every clean rejection of a zone, without the trend filters. Good for comparing.',touch:'A limit order at the edge of a zone when price comes back to it. Good for comparing.',royce:'The Royce setups on gold M5. Stop and target are 5 points from the entry, 1:1.'};
 const BTG={RJ:'Zone rejection',CZ:'Candle pattern at a zone',CL:'Candle pattern at a level',CW:'Candle pattern at a wick',WK:'Wick signal',SD:'S&D A-B-C',IB:'Inside bar',TL:'Trendline break',DT:'Double top',DB:'Double bottom',RBR:'Rally, base, rally',DBR:'Drop, base, rally',RBD:'Rally, base, drop',DBD:'Drop, base, drop',BASE:'Base only'};
-const BTK=['d','o','c','sl','tp','v','t0','t1','p','r','why','g','note'];
+const BTK=['d','o','c','sl','tp','v','t0','t1','p','r','why','g','note','lm'];
 function btUnpack(s){if(s&&s.T&&Array.isArray(s.T[0]))s.T=s.T.map(a=>{const t={k:'a'};BTK.forEach((k,i)=>{if(a[i]!=null&&a[i]!==0||i<10)t[k]=a[i]});return t});return s}
 const btPack=({i,...s})=>s.auto?{...s,T:s.T.map(t=>BTK.map(k=>t[k]??0))}:s;      // an auto session has many trades: they are saved short
 const BT={L:store.get('bt',[]).map(btUnpack),S:null,B:null,E:{},H:{},tab:0,run:0,tm:0,jn:100,sp:store.get('btsp',1),zoom:store.get('btz',64),pan:0,D:null,ema:store.get('btema',[50]),g:null,err:'',shell:'',W:{},ack:0,load:null};
@@ -93,7 +93,7 @@ function btAtr(i){const B=BT.B;let s=0,n=0;for(let k=Math.max(1,i-13);k<=i;k++){
 /* ---------- the engine: what one new candle does ---------- */
 function btClose(S,p,c,t,why){
   const pnl=btFloat(S,p,c);S.bal+=pnl;S.P.splice(S.P.indexOf(p),1);
-  const x={d:p.d,o:p.o,c,sl:p.sl0,tp:p.tp,v:p.v,t0:p.t0,t1:t,p:pnl,r:p.risk?pnl/p.risk:0,why:why==='sl'&&p.sl!==p.sl0?'ts':why,k:p.k};if(p.g)x.g=p.g;S.T.push(x);return x;
+  const x={d:p.d,o:p.o,c,sl:p.sl0,tp:p.tp,v:p.v,t0:p.t0,t1:t,p:pnl,r:p.risk?pnl/p.risk:0,why:why==='sl'&&p.sl!==p.sl0?'ts':why,k:p.k};if(p.g)x.g=p.g;if(p.lm)x.lm=1;S.T.push(x);return x;
 }
 /* Rules, the same every time: a stop is checked before a target. When one candle touches both, it counts as the stop.
    A limit order does not reach its target in the candle that filled it. A candle that opens past the stop closes at its open. */
@@ -150,14 +150,14 @@ async function btSignals(S){
 }
 function btAutoRun(S,B,O){        // every entry becomes a practice trade. The same rules of the count as in the replay.
   const A=S.auto,E=O.filter(e=>(!A.sets||A.sets.includes(e[6]==='DB'?'DT':e[6]))&&(!A.trend||e[7]));let k=0;
-  S.T=[];S.P=[];S.bal=S.bal0;A.n=0;A.miss=0;A.small=0;A.broke=0;A.both=0;
+  S.T=[];S.P=[];S.bal=S.bal0;A.v=2;A.n=0;A.miss=0;A.small=0;A.broke=0;A.both=0;
   for(let i=Math.max(0,B.findIndex(b=>b[0]>=S.a));i<B.length;i++){
     const b=B[i];
     for(;k<E.length&&E[k][0]<b[0];k++)A.miss++;
     for(;k<E.length&&E[k][0]===b[0];k++){
       const e=E[k],sp=b[5]||0,per=(Math.abs(e[3]-e[4])+sp)*S.pv;if(A.broke||!(per>0))continue;
       let v=Math.floor(btRisk(S)/per/S.st+1e-9)*S.st;if(v<S.st){v=S.st;A.small++}v=+v.toFixed(4);
-      const p={d:e[1],o:e[3],sl:e[4],sl0:e[4],tp:e[5],v,risk:v*per,sp,k:'a',g:e[6],on:e[2]!=='l',t0:b[0]};if(!p.on)p.up=e[1]<0;
+      const p={d:e[1],o:e[3],sl:e[4],sl0:e[4],tp:e[5],v,risk:v*per,sp,k:'a',g:e[6],on:e[2]!=='l',t0:b[0]};if(!p.on){p.up=e[1]<0;p.lm=1}
       S.P.push(p);A.n++;
     }
     const n0=S.T.length;btCandle(S,b);S.i=i;S.t=b[0];
@@ -175,6 +175,20 @@ const btR2=v=>(v>=0?'+':'\u2212')+Math.abs(v).toFixed(2)+'R';
 function btSetups(S){        // the result of each setup of an auto session
   const G={};for(const t of S.T){const g=G[t.g]||(G[t.g]={g:t.g,n:0,w:0,r:0,p:0});g.n++;if(t.p>0)g.w++;g.r+=t.r;g.p+=t.p}
   return Object.values(G).sort((a,b)=>b.n-a.n);
+}
+
+function btRecount(rv){        // the same signals with another risk a trade: only the sizes and the money change
+  const S=BT.S,A=S&&S.auto;if(!A||!S.done||(S.rm==='%'&&S.rv===rv))return;
+  if(!BT.B){toast('<span class="m"><b>One moment</b><br><small>The candles are still loading.</small></span>',null,2500);return}
+  S.rm='%';S.rv=rv;
+  if(!BT.O||BT.O.id!==S.id){
+    if(A.v!==2||A.broke){S.done=false;btSaveNow();btOpen(S.id);return}      // that run stopped early: the PC gives all signals again
+    BT.O={id:S.id,keep:A.miss,E:S.T.map(t=>[t.t0,t.d,t.lm?'l':'m',t.o,t.sl,t.tp,t.g,1]).sort((a,b)=>a[0]-b[0])};
+  }
+  const N={},key=t=>t.t0+'|'+t.g+'|'+t.d;for(const t of S.T)if(t.note)N[key(t)]=t.note;
+  btAutoRun(S,BT.B,BT.O.E);if(BT.O.keep!=null)S.auto.miss=BT.O.keep;
+  for(const t of S.T)if(N[key(t)])t.note=N[key(t)];
+  btSaveNow();btPage();
 }
 
 /* ---------- a practice order ---------- */
@@ -334,8 +348,9 @@ function btOverview(){
   const el=$('#bto'),S=BT.S;if(!S){el.innerHTML=emptyBox('No session is open','Open a session on the Sessions tab.');return}
   const X=btStats(S),eq=BT.B?btEquity(S):S.bal,A=S.auto;
   if(A&&!S.done){el.innerHTML=emptyBox('This auto backtest has not run yet','Your PC must be on to work out the signals.','<button class="b2" data-bopen="'+esc(S.id)+'">Run it now</button>')+`<div class="bb2" style="margin-top:18px"><button class="btn g" data-bdel="${esc(S.id)}">Delete session</button></div>`;return}
-  const G=A?btSetups(S):[],notes=A?[X.n?`On average one trade made ${btR2(X.r/X.n)}.`:'Your signals gave no trade in this time.',A.broke?`The practice account was empty after ${X.n} trades, so the run stopped there.`:'',A.small?`${A.small} trade${A.small>1?'s':''} used the smallest size (${btLot(S.st)}). That risked more than your ${S.rm==='%'?S.rv+'%':money(S.rv)}.`:'',A.both?`${A.both} trade${A.both>1?'s':''} were stopped in a candle that does not show what came first: the entry or the stop, the stop or the target. They count as losses, so the true result can be better.`:'',A.miss?`${A.miss} signal${A.miss>1?'s':''} had no candle on this device and were left out.`:''].filter(Boolean).join(' '):'';
-  el.innerHTML=`<div class="bth"><div><b>${esc(S.name)}</b>${A?'<span class="tag brk">Auto</span>':''}<small class="m">${esc(S.s)} \u00B7 ${S.tf} \u00B7 ${btRange(S)}${A?' \u00B7 '+BTR[A.rule]+(A.rule==='royce'?'':' \u00B7 target 1:'+S.rr)+(A.trend?' \u00B7 with the trend':''):''}</small></div><div class="num"><small class="m">Net result</small><b class="${X.n?cls(X.net):''}" style="font-size:18px">${money(X.net,1)}</b></div></div>
+  const RK=[.5,1,2,3,5],G=A?btSetups(S):[],notes=A?[X.n?`On average one trade made ${btR2(X.r/X.n)}.`:'Your signals gave no trade in this time.',A.broke?`The practice account was empty after ${X.n} trades, so the run stopped there.`:'',A.small?`${A.small} trade${A.small>1?'s':''} used the smallest size (${btLot(S.st)}). That risked more than your ${S.rm==='%'?S.rv+'%':money(S.rv)}.`:'',A.both?`${A.both} trade${A.both>1?'s':''} were stopped in a candle that does not show what came first: the entry or the stop, the stop or the target. They count as losses, so the true result can be better.`:'',A.miss?`${A.miss} signal${A.miss>1?'s':''} had no candle on this device and were left out.`:''].filter(Boolean).join(' '):'';
+  el.innerHTML=`<div class="bth"><div><b>${esc(S.name)}</b>${A?'<span class="tag brk">Auto</span>':''}<small class="m">${esc(S.s)} \u00B7 ${S.tf} \u00B7 ${btRange(S)}${A?' \u00B7 '+BTR[A.rule]+(A.rule==='royce'?'':' \u00B7 target 1:'+S.rr)+(A.trend?' \u00B7 with the trend':''):''}</small></div><div class="num"><small class="m">Net result</small><b class="${X.n?cls(X.net):''}" style="font-size:18px">${money(X.net,1)}</b>${X.n?`<small class="${cls(X.net)}">${(X.net>=0?'+':'\u2212')+Math.abs(X.net/S.bal0*100).toFixed(1)}% of the start</small>`:''}</div></div>
+  ${A?`<div class="chips" id="brc"><span class="m" style="margin:0 2px 0 0;padding:0">Risk a trade</span>${S.rm==='%'&&RK.includes(S.rv)?'':`<button type="button" aria-pressed="true">${S.rm==='%'?S.rv+'%':money(S.rv)}</button>`}${RK.map(k=>`<button type="button" data-brisk="${k}" aria-pressed="${S.rm==='%'&&S.rv===k}">${k}%</button>`).join('')}</div>`:''}
   <dl class="kpis"><div><dt>Win rate</dt><dd>${X.wr}%</dd></div><div><dt>Profit factor</dt><dd>${X.pf==null?'\u2013':X.pf.toFixed(2)}</dd></div><div><dt>Wins / losses</dt><dd>${X.w} / ${X.l}</dd></div><div><dt>Balance</dt><dd>${money(S.bal)}</dd></div>
   <div><dt>Average win</dt><dd class="win">${money(X.aw,1)}</dd></div><div><dt>Average loss</dt><dd class="loss">${money(-X.al)}</dd></div><div><dt>Biggest drop</dt><dd class="loss">${money(-X.dd)}</dd></div><div><dt>Sum in R</dt><dd class="${X.n?cls(X.r):''}">${rr(X.r)}</dd></div></dl>
   ${A?`<p class="fine">${notes}</p>`:''}${G.length?`<section class="sec"><h3>By setup<i>${G.length}</i></h3><div class="bsu"><div class="h"><span>Setup</span><span>Trades</span><span>Won</span><span>Sum in R</span><span>Result</span></div>${G.map(g=>`<div><span>${esc(BTG[g.g]||g.g)}</span><span>${g.n}</span><span>${Math.round(g.w/g.n*100)}%</span><span class="${cls(g.r)}">${rr(g.r)}</span><span class="${cls(g.p)}">${money(g.p,1)}</span></div>`).join('')}</div></section>`:''}
@@ -379,6 +394,7 @@ function btHow(){
   <ol class="steps bhw"><li><b>Let your signals trade.</b> In New session, tap My signals trade. Pick the signal rules, the market, the candle size and the dates. Tap Run auto backtest.</li>
   <li><b>Your PC does the work.</b> It rebuilds your signals on the old candles. The app takes every signal as a practice trade, with the same strict count.</li>
   <li><b>Read the result.</b> Overview shows the result of all trades and of each setup. Journal lists every trade: tap one to see it on the chart.</li></ol>
+  <p class="fine">On the Overview you can change the risk a trade, for example from 1% to 2%. The trades stay the same. Only the size and the money change, wins and losses both.</p>
   <p class="fine">It needs your PC on. It uses the candles saved on your PC.</p>
   <h2 style="margin-top:22px">The rules of the count</h2>
   <ul class="steps bhw"><li>The spread of each candle is counted in every trade.</li><li>When one candle touches the stop and the target, it counts as the stop.</li><li>A limit order cannot reach its target in the candle that fills it.</li><li>The clock on the page is the time of this device. The From and To days are counted in UTC.</li></ul>
@@ -449,7 +465,7 @@ async function btOpen(id,tab=1){
   try{
     const B=await btBars(S);if(BT.S!==S)return;const first=B.findIndex(b=>b[0]>=S.a);if(first<0||B.length-first<20)throw new Error('There are not enough candles for this time.');
     if(run){
-      const R=await btSignals(S);if(BT.S!==S)return;btAutoRun(S,B,R.O||[]);btSaveNow();
+      const R=await btSignals(S);if(BT.S!==S)return;BT.O={id:S.id,E:R.O||[]};btAutoRun(S,B,BT.O.E);btSaveNow();
       BT.B=B;BT.i0=Math.max(0,first-1);btTab(2);const X=btStats(S);
       toast(`<span class="m"><b>Auto backtest finished</b><br><small>${X.n} trade${X.n===1?'':'s'} \u00B7 ${X.wr}% won \u00B7 ${rr(X.r)}</small></span>`,null,4500);return;
     }
@@ -474,6 +490,7 @@ $('#bt').addEventListener('click',e=>{
   if('bnew'in d)btNew();
   else if('bhow'in d)btHow();
   else if('bmore'in d){BT.jn+=100;btJournal()}
+  else if('brisk'in d)btRecount(+d.brisk);
   else if(d.bopen)btOpen(d.bopen);
   else if(d.btab)btTab(+d.btab);
   else if(d.bd)btDraft(+d.bd);
