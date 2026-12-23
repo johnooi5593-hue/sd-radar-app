@@ -61,8 +61,8 @@ async function btBars(S){        // the candles of the session, and some before 
     btLoad(got(),M.length,1);BT.ack=0;
     const names=miss.map(m=>btName(S.s,S.tf,m)),res={},all=Promise.all(names.map(n=>new Promise(r=>{BT.W[n]=v=>{res[n]=v;r()}})));
     const ask=()=>tell({type:'hist',s:S.s,tf:S.tf,m:miss}).catch(()=>{});
-    ask();const again=setInterval(ask,15000);
-    const lost=(async()=>{await btWait(22000);if(BT.ack)await btWait(160000)})();      // no answer at all: your PC is off
+    ask();setTimeout(ask,4000);const again=setInterval(ask,10000);
+    const lost=(async()=>{await btWait(28000);if(BT.ack)await btWait(160000)})();      // no answer at all: your PC is off
     let left=miss.length;
     const each=names.map(async(n,i)=>{
       await Promise.race([new Promise(r=>{const w=BT.W[n];BT.W[n]=v=>{w(v);r()}}),lost]);
