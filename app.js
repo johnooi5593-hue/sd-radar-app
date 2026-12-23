@@ -1,6 +1,6 @@
 /* SD Radar phone app. Data is encrypted: it opens only with the private code saved on this phone. */
 'use strict';
-const VERSION='4.0';
+const VERSION='4.1';
 const $=(q,r=document)=>r.querySelector(q),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const standalone=matchMedia('(display-mode:standalone)').matches||navigator.standalone===true;
@@ -88,12 +88,13 @@ function toast(html,go,ms=6000){
 }
 
 /* ---------- candles ---------- */
+function glow(g,x,y,c){const q=g.createRadialGradient(x,y,0,x,y,18);q.addColorStop(0,c+'b3');q.addColorStop(.3,c+'4d');q.addColorStop(1,c+'00');g.fillStyle=q;g.beginPath();g.arc(x,y,18,0,7);g.fill()}
 function chart(cv,T,upto,h){
   if(T.al)return snrChart(cv,T,upto,h);
   const w=cv.clientWidth,r=Math.min(3,devicePixelRatio||1);if(!w)return T.o;
   cv.style.height=h+'px';
   if(cv.width!==Math.round(w*r)||cv.height!==Math.round(h*r)){cv.width=Math.round(w*r);cv.height=Math.round(h*r)}
-  const g=cv.getContext('2d');g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);
+  const g=cv.getContext('2d');g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);cv._ep=null;
   const B=T.b,plan=!!(T.sl&&T.tp),open=T.j==null,J=open?B.length-1:T.j;let hi=-1e9,lo=1e9;
   for(const b of B){hi=Math.max(hi,b[1]);lo=Math.min(lo,b[2])}
   for(const p of[T.o,T.sl,T.tp,open?null:T.c])if(p){hi=Math.max(hi,p);lo=Math.min(lo,p)}
@@ -121,7 +122,7 @@ function chart(cv,T,upto,h){
       g.strokeStyle=l.c;g.setLineDash([4,4]);g.lineWidth=1.2;g.beginPath();g.moveTo(xs,l.y);g.lineTo(w-R,l.y);g.stroke();g.setLineDash([]);
       g.fillStyle=l.c;g.font='500 11px ui-monospace,"SF Mono","Cascadia Mono",Consolas,monospace';g.textAlign='left';g.fillText(px(T.s,l.v),w-R+7,Math.max(12,Math.min(h-4,l.t+4)));
     }
-    g.fillStyle='#e9eaec';g.beginPath();g.arc(xs,y(T.o),4,0,7);g.fill();
+    glow(g,xs,y(T.o),'#e9eaec');g.fillStyle='#fff';g.beginPath();g.arc(xs,y(T.o),4,0,7);g.fill();cv._ep=[xs,y(T.o),'#e9eaec'];
   }
   if(!open&&shown>=J){g.strokeStyle='#e6b450';g.lineWidth=3;g.beginPath();g.arc(x(J),y(T.c),6,0,7);g.stroke()}
   return cur;
@@ -221,10 +222,10 @@ let shownOpen='';
 const openKeyList=()=>JSON.stringify([srcNow(),W.pos.map(p=>[p.k,p.sl,p.tp]),D.sigs.filter(s=>s.r==null).map(s=>[s.id,D.q?.[s.sym]!=null])]);
 function openBox(){
   shownOpen=openKeyList();
-  $('#openBox').innerHTML=W.pos.map(posRow).join('')||emptyBox('No open trades','Trades you place from the app, MT5 or cTrader show here live.','<button class="b2" data-new>Check a trade</button>');
-  $('#sigOpen').innerHTML=D.sigs.filter(s=>s.r==null).map(sigRow).join('');
+  $('#openBox').innerHTML=W.pos.map((p,i)=>i<6?`<div class="rdc">${posRow(p)}${posView(p)}</div>`:posRow(p)).join('')||emptyBox('No open trades','Trades you place from the app, MT5 or cTrader show here live.','<button class="b2" data-new>Check a trade</button>');
+  $('#sigOpen').innerHTML=D.sigs.filter(s=>s.r==null).map((s,i)=>i<6?`<div class="rdc">${sigRow(s)}${sigView(s)}</div>`:sigRow(s)).join('');
   const M=mine();document.querySelectorAll('#sigs .r.hot').forEach(e=>{const my=!!M[e.dataset.s];if(e.classList.contains('mine')!==my){e.classList.toggle('mine',my);$('.c5 small',e).textContent=my?'you are in':'open now'}});
-  counts();mark();
+  counts();mark();posCards();sigCards();
 }
 const pipsOf=t=>t.r!=null?rr(t.r):t.pips==null?'':(t.pips>0?'+':t.pips<0?'\u2212':'')+Math.abs(t.pips)+' pips';
 const row=t=>{const s=`${t.d>0?'Buy':'Sell'} ${t.v}`;return R({k:'t:'+t.k,tag:tagOf(t.d),t:esc(t.s),sub:s,ph:`${s} \u00B7 ${accOf(t)} \u00B7 ${when(t.t1)}`,c3:`<span class="m">${accOf(t)}</span>`,at:when(t.t1),res:money(t.p,1),rc:cls(t.p),note:pipsOf(t)})};
@@ -303,7 +304,7 @@ function render(old,first){
 const RL={};
 const readyView=r=>{const ry=isRy(r),v=(t,x)=>`<span>${t}<b>${x}</b></span>`;return`<button class="rdv" data-key="r:${esc(r.id)}" data-rv="${esc(r.id)}" aria-label="Chart of ${esc(r.sym)}"><span class="sk rdw"></span><canvas class="cv" hidden></canvas><span class="rdk">${ry?v(r.dir>0?'Buy only at':'Sell only at',px(r.sym,r.entry))+v('Stop',px(r.sym,r.stop))+v('Target',px(r.sym,r.target)):v('Level',px(r.sym,r.lo)+' \u2013 '+px(r.sym,r.hi))+v('Stop near',px(r.sym,r.stop))}</span></button>`};
 function readyAsk(L){
-  for(const k in RL)if(!L.some(r=>'rc:'+r.id===k))delete RL[k];
+  for(const k in RL)if(k.startsWith('rc:')&&!L.some(r=>'rc:'+r.id===k))delete RL[k];
   if(document.hidden||$('#app').dataset.page!=='home')return;
   for(const r of L){const k='rc:'+r.id,e=RL[k]||(RL[k]={b:null,at:0,ask:0,first:Date.now()});
     if(Date.now()-e.at>30000&&Date.now()-e.ask>6000){e.ask=Date.now();tell({type:'look',k,sym:r.sym,tf:r.tf}).catch(()=>{})}}
@@ -315,7 +316,38 @@ function readyDraw(L){
     if(!e.b){if(w&&Date.now()-e.first>15000)w.remove();continue}
     const q=D.q?.[r.sym]??e.b.at(-1)[3],sg=q+'|'+e.at+'|'+el.clientWidth;if(el._sg===sg||!el.clientWidth)continue;el._sg=sg;
     w?.remove();cv.hidden=false;const b=withPrice(e.b,q),i=b.length-1;
-    chart(cv,isRy(r)?{s:r.sym,d:r.dir,o:r.entry,sl:r.stop,tp:r.target,c:null,b,i,j:null}:{al:{zone:[r.lo,r.hi],side:r.dir,lines:[]},s:r.sym,o:q,b,i,j:null},1e9,170);
+    chart(cv,isRy(r)?{s:r.sym,d:r.dir,o:r.entry,sl:r.stop,tp:r.target,c:null,b,i,j:null}:{al:{zone:[r.lo,r.hi],side:r.dir,lines:[]},s:r.sym,o:q,b,i,j:null},1e9,170);epMark(el,cv);
+  }
+}
+// the pulsing light on the entry point of a home page chart
+function epMark(el,cv){let m=$('.epg',el);const p=cv._ep;if(!p){m?.remove();return}if(!m){m=document.createElement('i');m.className='epg';el.append(m)}m.style.left=cv.offsetLeft+p[0]+'px';m.style.top=cv.offsetTop+p[1]+'px';m.style.color=p[2]}
+// a running signal keeps its card: the chart from the signal candle until now, with entry, stop and target
+const SB={v:0,d:null,at:0,busy:false};
+const sigView=s=>{const v=(t,x)=>`<span>${t}<b>${x}</b></span>`;return`<button class="rdv" data-key="s:${esc(s.id)}" data-sv="${esc(s.id)}" aria-label="Chart of ${esc(s.sym)}"><span class="sk rdw"></span><canvas class="cv" hidden></canvas><span class="rdk">${v('Entry',px(s.sym,s.entry))+v('Stop',px(s.sym,s.stop))+v('Target',px(s.sym,s.target))}</span></button>`};
+function sigCards(){
+  if(!D||document.hidden||$('#app').dataset.page!=='home')return;
+  const L=D.sigs.filter(s=>s.r==null).slice(0,6),ver=D.ver?.bsig;if(!L.length)return;
+  if(ver&&SB.v!==ver&&!SB.busy&&Date.now()-SB.at>5000){SB.busy=true;SB.at=Date.now();barsFile('bsig').then(d=>{SB.d=d;SB.v=ver}).catch(()=>{}).finally(()=>{SB.busy=false;sigCards()})}
+  for(const s of L){
+    const el=$(`#sigOpen [data-sv="${CSS.escape(s.id)}"]`);if(!el)continue;const cv=$('canvas',el),w=$('.rdw',el),x=SB.d?.[s.id];
+    if(!x?.b){if(w&&Date.now()-(el._t||(el._t=Date.now()))>15000)w.remove();continue}
+    const q=D.q?.[s.sym],sg=q+'|'+SB.v+'|'+el.clientWidth;if(el._sg===sg||!el.clientWidth)continue;el._sg=sg;
+    w?.remove();cv.hidden=false;chart(cv,{...sigT(s,x),b:withPrice(x.b,q),c:null,j:null},1e9,170);epMark(el,cv);
+  }
+}
+// an open trade: its chart shows at once on the home page, from the candle before the entry until now
+const posView=p=>{const v=(t,x)=>`<span>${t}<b>${x}</b></span>`;return`<button class="rdv" data-key="p:${esc(p.k)}" data-pv="${esc(p.k)}" aria-label="Chart of ${esc(p.s)}"><span class="sk rdw"></span><canvas class="cv" hidden></canvas><span class="rdk">${v('Entry',px(p.s,p.o))+v('Stop now',p.sl?px(p.s,p.sl):'none')+v('Target now',p.tp?px(p.s,p.tp):'none')}</span></button>`};
+function posCards(){
+  if(!D)return;const L=W.pos.slice(0,6);
+  for(const k in RL)if(k.startsWith('p:')&&!L.some(p=>'p:'+p.k===k))delete RL[k];
+  if(document.hidden||$('#app').dataset.page!=='home')return;
+  for(const p of L){
+    const k='p:'+p.k,e=RL[k]||(RL[k]={b:null,at:0,ask:0,first:Date.now()});
+    if(Date.now()-e.at>30000&&Date.now()-e.ask>6000){e.ask=Date.now();tell({type:'look',k,sym:'',tf:''}).catch(()=>{})}
+    const el=$(`#openBox [data-pv="${CSS.escape(p.k)}"]`);if(!el)continue;const cv=$('canvas',el),w=$('.rdw',el);
+    if(!e.b){if(w&&Date.now()-e.first>15000)w.remove();continue}
+    const sg=p.c+'|'+e.at+'|'+el.clientWidth;if(el._sg===sg||!el.clientWidth)continue;el._sg=sg;
+    w?.remove();cv.hidden=false;chart(cv,{s:p.s,d:p.d,o:p.o,sl:p.sl,tp:p.tp,c:null,b:withPrice(e.b,p.c),i:e.i,j:null},1e9,170);epMark(el,cv);
   }
 }
 // "get ready" rows with a countdown to the candle close
@@ -329,7 +361,7 @@ function readyCards(){
     $('.cd',el).textContent=s>=3600?Math.floor(s/3600)+'h '+two(Math.floor(s%3600/60)):Math.floor(s/60)+':'+two(s%60);
   }
 }
-setInterval(()=>{if(D&&!document.hidden)readyCards()},1000);
+setInterval(()=>{if(D&&!document.hidden){readyCards();posCards();sigCards()}},1000);
 function line(w,h,pad){
   const c=[0,...W.curve],hi=Math.max(...c),lo=Math.min(...c),Y=v=>pad+(hi-v)/((hi-lo)||1)*(h-2*pad),n=Math.max(1,c.length-1),z=Y(0).toFixed(1);
   return`viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="Growth of the account"><line x1="0" x2="${w}" y1="${z}" y2="${z}" vector-effect="non-scaling-stroke"/><path d="M${c.map((v,i)=>(i/n*w).toFixed(1)+' '+Y(v).toFixed(1)).join('L')}" vector-effect="non-scaling-stroke"/></svg>`;
