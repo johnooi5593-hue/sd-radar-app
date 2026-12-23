@@ -26,7 +26,7 @@ function queueAuto(pageChanged){
     if(!wide()||!D||opening||$('#gate').classList.contains('on')||$('#res.on'))return;
     const on=paneOn();
     if(on&&!(pageChanged&&!TR.open&&!TR.busy))return;
-    const el=$('#app').dataset.page==='stats'?null:rowsNow()[0];
+    const el=$('#app').dataset.page==='stats'?null:rowsNow()[0];if($('#app').dataset.page==='bt'&&BT.tab!==3)return;
     if(!el){if(on)closeSheet(true);return}
     if(on&&el.dataset.key===paneKey)return;
     if(await openKey(el.dataset.key)&&paneOn()){paneAuto=true;mark()}
@@ -50,7 +50,7 @@ document.addEventListener('click',e=>{
 /* ---------- search menu (Ctrl K or /) ---------- */
 let cmdL=[],cmdI=0;
 function cmdItems(){
-  const L=[['Go to Inbox',()=>go('home'),'1'],['Go to Signals',()=>go('signals'),'2'],['Go to Trades',()=>go('trades'),'3'],['Go to Stats',()=>go('stats'),'4'],['New trade check',()=>enterTrade(),'N'],['Settings and notifications',()=>settings()],
+  const L=[['Go to Inbox',()=>go('home'),'1'],['Go to Signals',()=>go('signals'),'2'],['Go to Trades',()=>go('trades'),'3'],['Go to Stats',()=>go('stats'),'4'],['Go to Backtest',()=>go('bt'),'5'],['Backtest: new session',()=>btNew()],['New trade check',()=>enterTrade(),'N'],['Settings and notifications',()=>settings()],
     ['Signals: entries',()=>{go('signals');kinds(0)}],['Signals: SNR and breaks',()=>{go('signals');kinds(1)}],['Signals: next levels',()=>{go('signals');kinds(2)}],['Signals: markets',()=>{go('signals');kinds(3)}],
     ['Stats: results',()=>{go('stats');statTab(0)}],['Stats: my habits',()=>{go('stats');statTab(1)}],['Stats: signal proof',()=>{go('stats');statTab(2)}]];
   if(D.ct)for(const k of Object.keys(SRC))if(k!=='all'||D.all)L.push([k==='all'?'Show all accounts':`Show ${SRC[k]} only`,()=>setSrc(k)]);
@@ -87,7 +87,8 @@ document.addEventListener('keydown',e=>{
   if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey||!D||$('#gate').classList.contains('on')||$('#res.on'))return;
   if((key==='Enter'||key===' ')&&e.target.matches?.('div.r[data-key]')){e.preventDefault();openKey(e.target.dataset.key);return}
   if(key==='/'){e.preventDefault();cmdShow();return}
-  if('1234'.includes(key)){go(O[+key-1]);return}
+  if($('#app').dataset.page==='bt'&&btKey(key)){e.preventDefault();return}
+  if('12345'.includes(key)){go(O[+key-1]);return}
   if(key==='n'){enterTrade();return}
   if(['j','k','ArrowDown','ArrowUp'].includes(key)){
     if(/^Arrow/.test(key)&&!wide())return;                 // on a phone the arrows keep scrolling the page

@@ -1,6 +1,6 @@
 /* SD Radar phone app. Data is encrypted: it opens only with the private code saved on this phone. */
 'use strict';
-const VERSION='3.4';
+const VERSION='3.5';
 const $=(q,r=document)=>r.querySelector(q),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const standalone=matchMedia('(display-mode:standalone)').matches||navigator.standalone===true;
@@ -54,6 +54,7 @@ let answer=null;
 async function onLive(m){
   Live.heard=Date.now();queueMicrotask(()=>tradeMessage(m));
   if(m.look)gotLook(m.look);
+  if(m.bt)btGot(m.bt);
   if(m.ok&&answer){answer(m.ok);answer=null}
   if(!D)return;
   if(m.ev){const old=structuredClone(D);const e={ev:m.ev,kind:m.kind,t:m.at};heard.push(e);if(heard.length>30)heard.shift();add(e);render(old,false);setTimeout(()=>load(),6000);return}
@@ -289,7 +290,7 @@ function render(old,first){
     else if(t)toast(`${arrow(t.d)}<span class="m"><b>${esc(t.s)} closed ${money(t.p,1)}</b><br><small>Tap to watch the replay.</small></span>`,()=>openKey('t:'+t.k,true));
     else if(n&&old.alerts)toast(`<span class="dir b">\u26A1</span><span class="m"><b>${esc(n.sym)} \u00B7 ${esc(n.tf)}</b><br><small>${esc(n.text)}</small></span>`,()=>openKey('a:'+n.id,true));
   }
-  noteCard();readyCards();liveSheet();coachDraw();marketsPage();pageTick?.();counts();mark();queueAuto();
+  noteCard();readyCards();liveSheet();coachDraw();marketsPage();pageTick?.();counts();if(fresh||!old?.bt!==!D.bt)btPage();mark();queueAuto();
 }
 // "get ready" rows with a countdown to the candle close
 let readyKey='';
@@ -329,7 +330,7 @@ let shown=null;       // the signal or trade on the open page
 let paneKey='',paneAuto=false,opening=0,keyNo=0;      // what the detail pane shows, and whether the app chose it by itself (wide screen)
 function sheet(html){shown=null;pageTick=null;look=null;paneKey='';paneAuto=false;const s=$('#sheet');s.innerHTML=html;s.classList.add('on');$('#app').classList.add('pane');s.scrollTop=0;if(typeof TR!=='undefined'&&!$('#tr',s))TR.open=false;$('.x',s).onclick=closeSheet;mark();return s}
 function closeSheet(quiet){cancelAnimationFrame(raf);shown=null;pageTick=null;look=null;paneKey='';paneAuto=false;if(typeof TR!=='undefined')TR.open=false;$('#sheet').classList.remove('on');$('#app').classList.remove('pane');mark();setTimeout(newer,600);if(quiet!==true)queueAuto()}
-const TABS={s:'signals',r:'signals',l:'signals',a:'signals',m:'signals',t:'trades',p:'home'};
+const TABS={s:'signals',r:'signals',l:'signals',a:'signals',m:'signals',t:'trades',p:'home',b:'bt'};
 async function openKey(k,tap){       // true = the page is open. tap: it comes from a notification
   const me=++keyNo,auto=paneAuto&&k===paneKey;opening++;
   try{const ok=await openKey0(k,tap);if(ok&&me===keyNo&&k&&k[1]===':'&&$('#sheet').classList.contains('on')){paneKey=k;paneAuto=auto;mark()}if(ok)clearTimeout(autoT);return ok}finally{opening--}       // a page you opened yourself is not replaced by the first row
@@ -342,6 +343,7 @@ async function openKey0(k,tap){
   if(k==='alerts'){closeSheet();go('signals');kinds(1);return true}
   if(k==='next'){closeSheet();go('signals');kinds(2);return true}
   const id=k.slice(2);
+  if(k[0]==='b')return btTrade(+id);
   if(k[0]==='p')return openPos(id);
   if(k[0]==='l')return openLevel(id);
   if(k[0]==='m'){if(!MKT)await marketsLoad();return openMarket(id)}
@@ -369,13 +371,13 @@ function show(T){
 }
 
 /* ---------- navigation ---------- */
-const O=['home','signals','trades','stats'],TTL={home:'Inbox',signals:'Signals',trades:'Trades',stats:'Stats'};
+const O=['home','signals','trades','stats','bt'],TTL={home:'Inbox',signals:'Signals',trades:'Trades',stats:'Stats',bt:'Backtest'};
 function go(id){
   if(!O.includes(id))return;
   O.forEach(o=>$('#'+o).classList.toggle('on',o===id));
   document.querySelectorAll('[data-g]').forEach(b=>b.setAttribute('aria-current',b.dataset.g===id?'page':'false'));
   $('#app').dataset.page=id;$('#ttl').textContent=TTL[id];
-  $('#'+id).scrollTop=0;if(id==='signals'&&D){nextPage();marketsPage()}
+  $('#'+id).scrollTop=0;if(id==='signals'&&D){nextPage();marketsPage()}if(id!=='bt')btStop();else if(D)btPage();
   queueAuto(true);
 }
 function kinds(i){[...$('#kinds').children].forEach((b,j)=>b.setAttribute('aria-selected',i===j));$('#alerts').hidden=i!==1;$('#entries').hidden=i!==0;$('#next').hidden=i!==2;$('#markets').hidden=i!==3;if(D&&i===2)nextPage();if(D&&i===3)marketsPage();mark();queueAuto(true)}
