@@ -48,7 +48,7 @@ function drawTrade(){
     +(S?'':`<div class="chips" id="ts">${L.map(s=>`<button data-y="${esc(s)}" class="${s===TR.sym?'on':''}">${esc(s)}</button>`).join('')}</div>
     <div class="two" id="td"><button class="b${TR.d>0?' on':''}" data-d="1">BUY</button><button class="s${TR.d<0?' on':''}" data-d="-1">SELL</button></div>`)
     +`<div class="verdict n" id="tv"><span><b>Checking\u2026</b><small>Waiting for the live price.</small></span></div>
-    <canvas id="tc"></canvas><p class="lg" style="margin:8px 4px 0"><span>Drag the TP and SL lines.</span><span id="wv"></span></p>
+    <canvas id="tc"></canvas><p class="lg" style="margin:8px 4px 0"><span id="th">Drag the TP and SL lines.</span><span id="wv"></span></p>
     <div class="ctl"><div><button id="sm" aria-label="Stop closer">\u2212</button><span><small>Stop</small><b id="sv">\u2013</b></span><button id="sp" aria-label="Stop further away">+</button></div>
     <div><button id="lm" aria-label="Smaller lot">\u2212</button><span><small>Lot</small><b id="lv">\u2013</b></span><button id="lp" aria-label="Bigger lot">+</button></div></div>
     <div class="ck" id="ck"></div><div class="warn" id="tw" hidden></div>
@@ -59,13 +59,13 @@ function drawTrade(){
     box.querySelectorAll('[data-y]').forEach(b=>b.onclick=()=>{fresh(b.dataset.y);drawTrade();ask()});
     box.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{TR.d=+b.dataset.d;TR.sl=TR.tp=0;TR.go=false;drawTrade()});
     // any change closes the slide again: first look at the new check, then enter
-    const stop=k=>{const p=price();if(p==null||!TR.sl)return;const n=TR.n?.M15||Math.abs(p-TR.sl),e=10**Math.floor(Math.log10(n/10)),q=n/10/e,st=e*(q<1.5?1:q<3.5?2:q<7.5?5:10),d=(p-TR.sl)*TR.d;TR.sl=p-TR.d*Math.max(st,(Math.round(d/st)+k)*st);TR.go=false;tradeNumbers()};
+    const stop=k=>{const p=price();if(p==null||!TR.sl||TR.fix)return;const n=TR.n?.M15||Math.abs(p-TR.sl),e=10**Math.floor(Math.log10(n/10)),q=n/10/e,st=e*(q<1.5?1:q<3.5?2:q<7.5?5:10),d=(p-TR.sl)*TR.d;TR.sl=p-TR.d*Math.max(st,(Math.round(d/st)+k)*st);TR.go=false;tradeNumbers()};
     $('#sm').onclick=()=>stop(-1);$('#sp').onclick=()=>stop(1);
     const lots=k=>{const s=spec();if(!s||!TR.lots)return;TR.lots=+Math.max(s.min,TR.lots+k*s.step).toFixed(4);TR.go=false;tradeNumbers()};
     $('#lm').onclick=()=>lots(-1);$('#lp').onclick=()=>lots(1);
     $('#skip').onclick=()=>skipIt(TR.from);$('#go2').onclick=()=>{TR.go=true;tradeNumbers()};
     const cv=$('#tc'),at=e=>e.clientY-cv.getBoundingClientRect().top;
-    cv.onpointerdown=e=>{if(!TR.y)return;const q=at(e),k=['sl','tp'].map(k=>[Math.abs(TR.y(TR[k])-q),k]).sort((a,b)=>a[0]-b[0])[0];if(k[0]<40){TR.grab=k[1];TR.go=false;cv.setPointerCapture(e.pointerId)}};
+    cv.onpointerdown=e=>{if(!TR.y||TR.fix)return;const q=at(e),k=['sl','tp'].map(k=>[Math.abs(TR.y(TR[k])-q),k]).sort((a,b)=>a[0]-b[0])[0];if(k[0]<40){TR.grab=k[1];TR.go=false;cv.setPointerCapture(e.pointerId)}};
     cv.onpointermove=e=>{if(!TR.grab)return;TR[TR.grab]=TR.v(Math.max(6,Math.min(TH-6,at(e))));tradeNumbers()};
     cv.onpointerup=cv.onpointercancel=()=>{TR.grab=null;tradeNumbers()};
     const r=$('#sl input');let armed=false;      // a tap at the end must not count: only a drag that starts at the left
@@ -96,18 +96,22 @@ function tradeNumbers(){
     G.disabled=!!lock;G.className='btn'+(n?' a':'');G.textContent=lock||(n?'Enter anyway':'Enter trade');S.firstChild.textContent=lock||`Slide to ${buy?'BUY':'SELL'} ${+TR.lot.toFixed(3)} lot`};
   const empty=(b,t)=>{const v=$('#tv');v.className='verdict n';put(v,`<span><b>${b}</b><small>${t}</small></span>`);put($('#ck'),'')};
   const bal=TR.acc==='ct'?D.ct.acc.balance:D.acc.balance,max=D.trade.max_loss[TR.acc];
-  $('#tn').textContent=`${D.trade.left[TR.acc]} trades left today on ${ACC[TR.acc]}. After the trade opens, your robot moves the stop and target as usual. Trading is risky.`;
+  // high win rate setting (switched only in the PC window). Currency pairs: the PC uses a fixed money stop and a part of it as target, whatever the lines say.
+  const H=D.trade.hw,fd=H&&s&&s.fx?H.fx*100*s.ts/s.tv:0;TR.fix=fd>0;
+  $('#tn').textContent=`${D.trade.left[TR.acc]} trades left today on ${ACC[TR.acc]}. ${H?`High win rate is ON: the stop and the target stay as you see them here, the robot does not move them.${fd?` Currency pairs: ${money(H.fx)} stop and ${money(H.fx/H.k)} target for each 0.01 lot.`:''}`:'After the trade opens, your robot moves the stop and target as usual.'} Trading is risky.`;
+  $('#th').textContent=fd?'Stop and target are fixed for currency pairs.':'Drag the TP and SL lines.';$('#sm').disabled=$('#sp').disabled=fd>0;
   if(!s||p==null){$('#lv').textContent=$('#sv').textContent='\u2013';$('#wv').textContent='';warn('');empty('Checking\u2026','Waiting for the live price.');show((D.trade.syms[TR.acc]||[]).length?(D.trade.syms[TR.acc].includes(TR.sym)?'Waiting for the live price\u2026':`${TR.sym} is not on ${ACC[TR.acc]}`):`${ACC[TR.acc]} robot needs its new version first`);return}
   if(!TR.b.length&&Date.now()-TR.t0<6000){show('Loading the candles\u2026');return}
-  if(!TR.sl||!TR.tp){const a=TR.b.length?TR.b.slice(-14).reduce((x,b)=>x+b[1]-b[2],0)/Math.min(14,TR.b.length):p*.0015;TR.sl=p-TR.d*a*1.5;TR.tp=p+TR.d*a*3}
+  if(fd){TR.sl=p-TR.d*fd;TR.tp=p+TR.d*fd/H.k}
+  else if(!TR.sl||!TR.tp){const a=TR.b.length?TR.b.slice(-14).reduce((x,b)=>x+b[1]-b[2],0)/Math.min(14,TR.b.length):p*.0015;TR.sl=p-TR.d*a*1.5;TR.tp=p+TR.d*a*(H?1.5/H.k:3)}
   if(!TR.lots){const u=usual(TR.acc==='ct'?D.ct.trades:D.trades)||s.min;TR.lots=+Math.max(s.min,Math.floor(u/s.step+1e-6)*s.step).toFixed(4)}      // start with your usual lot
   tradeChart(p);
   const dist=(p-TR.sl)*TR.d,gain=(TR.tp-p)*TR.d,ok=dist>0&&gain>0,per=dist/s.ts*s.tv,lot=TR.lots,lose=lot*per;
-  $('#lv').textContent=+lot.toFixed(3);$('#sv').textContent=dist>0?far(TR.sym,dist):'\u2013';$('#wv').textContent=ok?`Target +${money(gain/s.ts*s.tv*lot)} \u00B7 1 : ${(gain/dist).toFixed(1)}`:'';
+  $('#lv').textContent=+lot.toFixed(3);$('#sv').textContent=dist>0?far(TR.sym,dist):'\u2013';$('#wv').textContent=ok?`Target +${money(gain/s.ts*s.tv*lot)} \u00B7 ${gain>=dist?'1 : '+(gain/dist).toFixed(1):(dist/gain).toFixed(1)+' : 1'}`:'';
   if(!ok){warn(`For a ${buy?'BUY':'SELL'}, the stop must be ${buy?'below':'above'} the price now and the target ${buy?'above':'below'} it.${TR.from?' The price may have left this signal already.':''}`);empty('Too late or wrong side','Check the stop and the target.');show('Check the stop and target');return}
   const n=drawCheck(checks({s:TR.sym,dist,lot,acc:TR.acc,from:TR.from,lose,bal}),lose);
   if(lose>max){warn(`${lot>s.min+1e-9?'This':`The smallest size, ${s.min} lot,`} could lose about ${money(lose)} with this stop. That is ${(lose/bal*100).toFixed(lose/bal<.1?1:0)}% of this account and above your limit of ${money(max)}. ${lot>s.min+1e-9?'Choose a smaller lot or skip':'Skip'} this trade.`);show('Too much risk',n);return}
-  warn('');
+  warn(H&&dist>gain*H.k*1.5?`The stop is now ${(dist/gain).toFixed(0)} times the target: the price already ran part of the way. ${fd?'':'Move the lines or skip. '}One loss would be as big as ${(dist/gain).toFixed(0)} wins.`:'');
   if(!D.trade.on[TR.acc]){show(`OFF for ${ACC[TR.acc]}`,n);warn(`Trading from the phone is off for ${ACC[TR.acc]}. You can switch it on in the PC window.`);return}
   if(!D.trade.left[TR.acc]){show('No trades left today',n);return}
   if(!liveNow()){show('Waiting for your PC\u2026',n);return}

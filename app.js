@@ -1,6 +1,6 @@
 /* SD Radar phone app. Data is encrypted: it opens only with the private code saved on this phone. */
 'use strict';
-const VERSION='4.2';
+const VERSION='4.3';
 const $=(q,r=document)=>r.querySelector(q),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const standalone=matchMedia('(display-mode:standalone)').matches||navigator.standalone===true;
@@ -248,8 +248,19 @@ document.addEventListener('click',e=>{const b=e.target.closest('#inHome');if(b&&
 const posRow=p=>{const s=`${p.d>0?'Buy':'Sell'} ${p.v} at ${px(p.s,p.o)}`,m=meter(p.o,p.sl0||p.sl,p.tp,p.c,p.d);return R({c:'pos',k:'p:'+p.k,a:` data-p="${esc(p.k)}"`,tag:tagOf(p.d),t:esc(p.s),sub:s,ph:`${s} \u00B7 ${accOf(p)}`,c3:m||`<span class="m">${accOf(p)}</span>`,at:accOf(p),res:money(p.p,1),rc:cls(p.p),note:posR(p)!=null?rr(posR(p)):''})};
 const bits=m=>[0,1,2,3,4,5].filter(i=>m>>i&1).length,pct=s=>Math.round(bits(s.mask)/6*100);
 const snr=s=>/Support|Resistance|KEY|MAJOR|MINOR/i.test(s.zone);
-const RULES=s=>[snr(s)?`Fresh ${s.zone.toLowerCase()} (first visit)`:`Fresh ${s.zone.toLowerCase()} zone`,'Rejection candle closed',`Bigger trend is ${s.dir>0?'up':'down'}`,'Strong trend (ADX)',`SL ${s.dir>0?'below':'above'} the ${snr(s)?'level':'zone'}`,'RR 1:2'];
+const RULES=s=>[snr(s)?`Fresh ${s.zone.toLowerCase()} (first visit)`:`Fresh ${s.zone.toLowerCase()} zone`,'Rejection candle closed',`Bigger trend is ${s.dir>0?'up':'down'}`,'Strong trend (ADX)',`SL ${s.dir>0?'below':'above'} the ${snr(s)?'level':'zone'}`,s.hw?'Room for 1:2':'RR 1:2'];
+// high win rate setting of the PC window: the signal comes with a far stop and a near target (s.hw)
+const hwNote=s=>{const g=Math.abs(s.target-s.entry),n=g?Math.abs(s.entry-s.stop)/g:0;return n?`<b class="amber">High win rate setting.</b> Far stop, near target: one loss is as big as ${+n.toFixed(1)} wins. `:''};
 const rules=s=>isRy(s)?rySteps(s.zone,s.dir):s.mask<0?`<p class="dim" style="margin-top:8px">Royce setup: ${esc(s.zone)}</p>`:`<div class="rules"><div class="ring"><svg viewBox="0 0 78 78"><circle cx="39" cy="39" r="32"/><circle class="v" data-p="${pct(s)}" cx="39" cy="39" r="32"/></svg><b>${bits(s.mask)}/6</b></div><ul>${RULES(s).map((q,i)=>`<li class="${s.mask>>i&1?'':'no'}">${esc(q)}</li>`).join('')}</ul></div>`;
+/* trend lights: which way five timeframes point (up = last closed candle above its 50 average). Information only */
+const TLT=['M5','M15','M30','H1','H4'],TLA={u:['up','Up','M12 19V6M6 12l6-6 6 6'],d:['down','Down','M12 5v13M6 12l6 6 6-6']};
+function tlIn(o){          // o: {sym, dir, tl: the lights when the signal came, open}
+  const L=o.open?D.tl?.[o.sym]:o.tl?[o.tl]:null;if(!L||!/^[ud-]{5}$/.test(L[0]))return'';
+  const c=[...L[0]],n=c.filter(x=>x===(o.dir>0?'u':'d')).length,k=c.filter(x=>x!=='-').length,old=o.open&&Date.now()/1000-L[1]>900;
+  return`<h3><span>${!o.open?'Trend when the signal came':old?'Trend at the last candle':'Trend now'}</span><small>${old?when(L[1])+' \u00B7 ':''}${n} of ${k} point ${o.dir>0?'up':'down'}</small></h3><div class="trlr">${c.map((x,i)=>{const a=TLA[x];return`<div><small>${TLT[i]}</small><b>${a?`<svg class="${a[0]}" viewBox="0 0 24 24" aria-hidden="true"><path d="${a[2]}"/></svg>${a[1]}`:'\u2013'}</b></div>`}).join('')}</div><p>Up means above the 50 average. For information only: in a past test it did not reliably pick better trades.</p>`;
+}
+const tlBox=o=>`<div class="trl" id="trl">${tlIn(o)}</div>`;
+const tlDraw=o=>{const e=$('#trl');if(e){const h=tlIn(o);if(e._h!==h){e._h=h;e.innerHTML=h}}};
 const sigNow=s=>{const q=D.q?.[s.sym];return q==null?null:(q-s.entry)*s.dir/Math.abs(s.entry-s.stop)};
 const sigWhat=s=>isRy(s)?RYN[s.zone]:s.mask<0?'Royce':snr(s)?'SNR: '+s.zone:s.zone+' zone';
 const srcOf=x=>x.src==='Royce'?'<i class="src ry">Royce</i>':`<i class="src sd">${esc(x.src||'SD Radar')}</i>`;      // Royce gold, SD Radar teal
@@ -261,7 +272,7 @@ function mine(){        // signal id -> your open trade on it: same market and s
 }
 function sigRow(s){
   const open=s.r==null,my=open&&mine()[s.id],v=open?sigNow(s):s.r,w=`${esc(sigWhat(s))} \u00B7 ${esc(s.tf)}`;
-  return R({k:'s:'+s.id,a:` data-s="${esc(s.id)}"`,c:(open?'hot':'')+(s.src==='Royce'?' ry':'')+(my?' mine':''),tag:tagOf(s.dir,esc(s.name)),t:esc(s.sym),sub:w,ph:`${srcOf(s)} \u00B7 ${w} \u00B7 ${when(s.t0)}`,c3:open&&D.q?.[s.sym]!=null?meter(s.entry,s.stop,s.target,D.q[s.sym],s.dir):`<span class="m">${srcOf(s)}</span>`,at:when(s.t0),res:v==null?'Open':rr(v),rc:v==null?'amber':cls(v),note:open?(my?'you are in':'open now'):isRy(s)?(s.r===1?'target hit':s.r===-1?'stop hit':'closed by time'):s.old?'example':''});
+  return R({k:'s:'+s.id,a:` data-s="${esc(s.id)}"`,c:(open?'hot':'')+(s.src==='Royce'?' ry':'')+(my?' mine':''),tag:tagOf(s.dir,esc(s.name)),t:esc(s.sym),sub:w,ph:`${srcOf(s)} \u00B7 ${w} \u00B7 ${when(s.t0)}`,c3:open&&D.q?.[s.sym]!=null?meter(s.entry,s.stop,s.target,D.q[s.sym],s.dir):`<span class="m">${srcOf(s)}</span>`,at:when(s.t0),res:v==null?'Open':rr(v),rc:v==null?'amber':cls(v),note:open?(my?'you are in':'open now'):isRy(s)?(s.r===1||s.hw&&s.r>0?'target hit':s.r===-1?'stop hit':'closed by time'):s.old?'example':''});
 }
 const readyRow=r=>{const ry=isRy(r),src=ry?'Royce':esc(r.src||'SD Radar'),w=`${r.dir>0?'Buy':'Sell'} soon? \u00B7 ${esc(ry?RYN[r.name]:r.name)} \u00B7 ${esc(r.tf)}`;
   return R({c:'hot'+(ry?' ry':''),k:'r:'+r.id,a:` data-r="${esc(r.id)}"`,tag:'<span class="tag rdy">Ready</span>',t:esc(r.sym),sub:w,ph:`${srcOf(r)} \u00B7 ${w}`,c3:`<span class="m">${srcOf(r)}</span>`,at:ry?'at '+px(r.sym,r.entry):px(r.sym,r.lo)+' \u2013 '+px(r.sym,r.hi),res:'<span class="cd">\u2013</span>',rc:'amber',note:ry?'left':'to close'})};
@@ -427,8 +438,8 @@ function show(T){
   const sh=sheet(`<div class="top"><button class="x" aria-label="Close">\u2715</button><span class="dim">${s?esc(s.src)+' signal':T.src==='ct'?'cTrader trade':'Trade'}${T.b?' \u00B7 '+esc(T.tf):''}</span><span style="width:44px"></span></div>
   ${s&&isRy(s)?`<div class="ryh" style="margin:14px 0">${ryHead(s.zone,s.dir)}</div>`:''}<h1 style="margin-bottom:4px">${esc(T.s)}</h1><span class="tag ${T.d>0?'b':'s'}">${s?esc(s.name):T.d>0?'BUY':'SELL'}</span><span class="dim">${when(T.t0)}</span><div class="big" id="pn">&nbsp;</div>
   ${T.b?'<canvas class="cv" id="rc"></canvas>':`<p class="note" style="margin:10px 0">${wait?'The candles are on the way from your PC. They appear here by themselves.':'MT5 and cTrader have no candles for this market at that time.'}</p>`}${s?rules(s):''}
-  ${s?'<p class="dim" style="margin-top:14px;font-size:13px">Tap a price to copy it.</p>':''}<div class="kv"${s?' data-copy style="margin-top:6px"':''}><div><small>Entry</small><b>${px(T.s,T.o)}</b></div><div><small>${s?'Stop':'Exit'}</small><b>${px(T.s,s?T.sl:T.c)}</b></div><div><small>${s?'Target':'Size'}</small><b>${s?px(T.s,T.tp):T.v+' lot'}</b></div><div><small>${open?'Status':'Closed'}</small><b>${open?'Open now':when(T.t1)}</b></div></div>
-  ${s?sopSig(s):''}${open?'<button class="btn" id="enter">Check this trade</button>':''}${T.b?`<button class="btn${open?' g':''}" id="again">Play again</button>`:''}${T.m&&T.src==='ct'?'<p class="note">Candles from MT5. Your cTrader prices can be a little different.</p>':''}${s?'<p class="note">Result is on chart prices, spread not included. Trading is risky.</p>':''}`);
+  ${s?`<p class="dim" style="margin-top:14px;font-size:13px">${s.hw?hwNote(s):''}Tap a price to copy it.</p>`:''}<div class="kv"${s?' data-copy style="margin-top:6px"':''}><div><small>Entry</small><b>${px(T.s,T.o)}</b></div><div><small>${s?'Stop':'Exit'}</small><b>${px(T.s,s?T.sl:T.c)}</b></div><div><small>${s?'Target':'Size'}</small><b>${s?px(T.s,T.tp):T.v+' lot'}</b></div><div><small>${open?'Status':'Closed'}</small><b>${open?'Open now':when(T.t1)}</b></div></div>
+  ${s?tlBox({...s,open})+sopSig(s):''}${open?'<button class="btn" id="enter">Check this trade</button>':''}${T.b?`<button class="btn${open?' g':''}" id="again">Play again</button>`:''}${T.m&&T.src==='ct'?'<p class="note">Candles from MT5. Your cTrader prices can be a little different.</p>':''}${s?'<p class="note">Result is on chart prices, spread not included. Trading is risky.</p>':''}`);
   shown={k:s?'s:'+s.id:'t:'+T.k,open,b:!!T.b,m:T.m0,at:Date.now(),done:false};const me=shown;
   if(s)rings(sh);
   if(open)$('#enter').onclick=()=>enterTrade({sym:s.sym,dir:s.dir,sl:s.stop,tp:s.target,from:s.id});
@@ -547,7 +558,7 @@ function liveSheet(){
   const id=o.k.slice(2),x=o.k[0]==='s'?D.sigs.find(s=>s.id===id):allTrades(D).find(t=>t.k===id);if(!x)return;
   if(o.open){
     if(x.r!=null){shown=null;openKey(o.k);return}
-    const v=sigNow(x),pn=$('#pn');if(o.done&&pn&&v!=null){pn._run=(pn._run||0)+1;pn.className='big '+cls(v);pn.textContent=rr(v)}
+    tlDraw({...x,open:true});const v=sigNow(x),pn=$('#pn');if(o.done&&pn&&v!=null){pn._run=(pn._run||0)+1;pn.className='big '+cls(v);pn.textContent=rr(v)}
   }
   if(!o.b&&Date.now()-o.at>(o.m?20000:0)&&(o.k[0]==='t'?x.m:D.ver?.bsig!==o.ver)){const first=o.k[0]==='s'&&!('ver'in o);o.ver=D.ver?.bsig;if(!first){shown=null;openKey(o.k)}}
 }

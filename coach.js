@@ -65,10 +65,11 @@ function dayStrip(){
   const day=new Date((x?.t||0)*1000).getDate()===new Date().getDate()&&x?.t-nowS()<86400;
   return`${ICO.clock}<span><b>${a}</b> ${b}</span><span class="dot"></span><span>${x?`<b class="amber">US news, big</b> ${(day?'':['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date(x.t*1000).getDay()]+' ')+hhmm(x.t)}`:N?.at&&nowS()-N.at<86400?'No big US news':'News not known'}</span>`;
 }
-function autoStrip(){      // Royce auto entry is switched on only in the PC window; here it is only shown
-  const a=D.trade?.auto;if(!a?.on)return'';
-  return a.stop?`<span><b class="amber">Royce auto entry stopped for today</b> ${a.loss} losing trades</span>`
-    :`<span><b class="amber">Royce auto entry ON</b> MT5, ${a.lot} lot</span><span class="dot"></span><span>today ${a.n} placed, ${a.loss} of ${a.losses} losses</span>`;
+function autoStrip(){      // Royce auto entry and the high win rate setting are switched only in the PC window; here they are only shown
+  const a=D.trade?.auto,h=D.trade?.hw,hw=h?`<span><b class="amber">High win rate ON</b> stop ${h.k} \u00D7 target</span>`:'';
+  if(!a?.on)return hw;
+  return(a.stop?`<span><b class="amber">Royce auto entry stopped for today</b> ${a.loss} losing trades</span>`
+    :`<span><b class="amber">Royce auto entry ON</b> MT5, ${a.lot} lot</span><span class="dot"></span><span>today ${a.n} placed, ${a.loss} of ${a.losses} losses</span>`)+(hw&&'<span class="dot"></span>'+hw);
 }
 const pend=[];            // bells just tapped: shown at once, until the PC sends them back
 const mid=l=>(l.lo+l.hi)/2,same=(a,b,n)=>a.s===b.s&&Math.abs(mid(a)-mid(b))<(n||1e-9);
